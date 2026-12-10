@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Análise de Rejeições · Ligação Nova · Regional Centro</title>
+<meta name="claude:search" content="Apresentação de slides futurista em vidro líquido sobre a análise de 16 rejeições de notas de ligação nova da regional Centro. Navega com setas do teclado, mostra indicadores animados, rosca de veredito, linha do tempo, escala de distância da rede e plano de ação. Também chamada de deck de análise de rejeições.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#030a22; --navy:#002060; --royal:#0A2C8C; --blue:#0D6ABF; --cyan:#58C4FF;
+  --green:#2BE48B; --red:#FF5A5F; --amber:#FFC24D;
+  --ink:#EAF1FF; --muted:#9DB1D8; --line:rgba(255,255,255,.14);
+  --sans:'Open Sans',Arial,sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden;color:var(--ink);font-family:var(--sans)}
+
+/* ---------- fundo vivo ---------- */
+#fx{position:fixed;inset:0;z-index:0}
+.orb{position:fixed;border-radius:50%;filter:blur(110px);opacity:.55;z-index:0;will-change:transform}
+.o1{width:60vw;height:60vw;left:-15vw;top:-20vw;background:radial-gradient(circle,#0D6ABF,transparent 65%);animation:d1 26s ease-in-out infinite alternate}
+.o2{width:55vw;height:55vw;right:-18vw;bottom:-22vw;background:radial-gradient(circle,#0A2C8C,transparent 65%);animation:d2 32s ease-in-out infinite alternate}
+.o3{width:30vw;height:30vw;left:42vw;top:30vh;background:radial-gradient(circle,rgba(43,228,139,.55),transparent 65%);opacity:.22;animation:d3 38s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(18vw,12vh) scale(1.2)}}
+@keyframes d2{to{transform:translate(-14vw,-10vh) scale(1.15)}}
+@keyframes d3{to{transform:translate(-20vw,18vh) scale(1.4)}}
+.floor{position:fixed;left:-50vw;right:-50vw;bottom:-30vh;height:70vh;z-index:0;opacity:.35;
+  background:
+   repeating-linear-gradient(90deg,rgba(88,196,255,.45) 0 1px,transparent 1px 90px),
+   repeating-linear-gradient(0deg,rgba(88,196,255,.45) 0 1px,transparent 1px 90px);
+  transform:perspective(600px) rotateX(68deg);transform-origin:center top;
+  -webkit-mask-image:linear-gradient(to top,#000 10%,transparent 85%);mask-image:linear-gradient(to top,#000 10%,transparent 85%);
+  animation:flow 6s linear infinite}
+@keyframes flow{to{background-position:0 90px,90px 0}}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+/* ---------- palco 1920x1080 ---------- */
+#stage{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;z-index:2}
+.slide{position:absolute;inset:0;padding:110px 128px 150px;display:flex;flex-direction:column;gap:28px;
+  visibility:hidden;opacity:0;transform:scale(.985);filter:blur(10px);
+  transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1),filter .6s ease,visibility 0s .7s}
+.slide.active{visibility:visible;opacity:1;transform:none;filter:none;transition-delay:0s}
+.slide.past{transform:translateX(-40px) scale(.99)}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;z-index:20;pointer-events:none}
+.corner{position:absolute;width:56px;height:56px;border:2px solid rgba(88,196,255,.55)}
+.c1{left:40px;top:40px;border-right:0;border-bottom:0;border-top-left-radius:14px}
+.c2{right:40px;top:40px;border-left:0;border-bottom:0;border-top-right-radius:14px}
+.c3{left:40px;bottom:40px;border-right:0;border-top:0;border-bottom-left-radius:14px}
+.c4{right:40px;bottom:40px;border-left:0;border-top:0;border-bottom-right-radius:14px}
+.hud-t{position:absolute;left:112px;top:46px;font:600 20px var(--mono);letter-spacing:.18em;color:var(--cyan);text-transform:uppercase;display:flex;align-items:center;gap:14px}
+.hud-t i{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 14px var(--green);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.hud-r{position:absolute;right:112px;top:46px;font:600 20px var(--mono);letter-spacing:.18em;color:var(--muted)}
+.hud-f{position:absolute;left:112px;right:112px;bottom:50px;display:flex;justify-content:space-between;font:600 20px var(--mono);letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.hud-f b{color:var(--ink);font-weight:700}
+.bar{position:absolute;left:112px;right:112px;bottom:92px;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#072976,var(--blue),var(--cyan));box-shadow:0 0 18px var(--cyan);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+
+/* ---------- tipografia ---------- */
+.eyebrow{font:700 24px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--cyan)}
+h2{font-size:68px;font-weight:800;line-height:1.08;letter-spacing:-.01em;
+  background:linear-gradient(100deg,#fff 30%,#9fd6ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono{font-family:var(--mono)}
+
+/* ---------- vidro líquido ---------- */
+.glass{position:relative;border-radius:30px;padding:34px 38px;overflow:hidden;
+  background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 60%,rgba(255,255,255,.07));
+  backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid var(--line);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 40px rgba(88,196,255,.05),0 30px 70px rgba(0,6,34,.55)}
+.glass::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(520px circle at var(--mx,30%) var(--my,0%),rgba(125,200,255,.24),transparent 45%)}
+.glass::after{content:"";position:absolute;left:-60%;top:0;width:50%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);transform:skewX(-20deg);opacity:0}
+.slide.active .glass::after{animation:sheen 1.4s ease-out 1s 1}
+@keyframes sheen{0%{left:-60%;opacity:1}100%{left:130%;opacity:1}}
+.glass>*{position:relative}
+.glass.g{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 0 60px rgba(43,228,139,.10),0 30px 70px rgba(0,6,34,.55);border-color:rgba(43,228,139,.35)}
+.glass.r{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 0 60px rgba(255,90,95,.12),0 30px 70px rgba(0,6,34,.55);border-color:rgba(255,90,95,.38)}
+.glass.b{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 0 60px rgba(88,196,255,.12),0 30px 70px rgba(0,6,34,.55);border-color:rgba(88,196,255,.38)}
+.glass.a{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 0 60px rgba(255,194,77,.10),0 30px 70px rgba(0,6,34,.55);border-color:rgba(255,194,77,.35)}
+
+/* ---------- entrada escalonada ---------- */
+.slide.active [data-a]{animation:rise .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*100ms + 150ms)}
+@keyframes rise{from{opacity:0;transform:translateY(34px) scale(.97);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+.slide.active [data-l]{animation:inl .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*100ms + 150ms)}
+@keyframes inl{from{opacity:0;transform:translateX(-60px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+
+/* ---------- KPIs ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.kpi{display:flex;flex-direction:column;gap:8px;padding:36px 36px 32px}
+.kpi .num{font-size:128px;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi .lbl{font-size:30px;font-weight:700;line-height:1.2}
+.kpi .sub{font-size:24px;color:var(--muted)}
+.kpi .num.g{color:var(--green);text-shadow:0 0 40px rgba(43,228,139,.45)}
+.kpi .num.r{color:var(--red);text-shadow:0 0 40px rgba(255,90,95,.45)}
+.kpi .num.b{color:var(--cyan);text-shadow:0 0 40px rgba(88,196,255,.45)}
+.kpi .num.w{color:#fff;text-shadow:0 0 40px rgba(255,255,255,.3)}
+.cells{display:grid;grid-template-columns:repeat(16,1fr);gap:10px;margin-top:6px}
+.cell{height:56px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.cell.ok{background:linear-gradient(180deg,rgba(43,228,139,.7),rgba(43,228,139,.25));border-color:rgba(43,228,139,.8)}
+.cell.rev{background:linear-gradient(180deg,rgba(255,194,77,.75),rgba(255,194,77,.25));border-color:rgba(255,194,77,.8)}
+.cell.ins{background:linear-gradient(180deg,rgba(88,196,255,.75),rgba(88,196,255,.25));border-color:rgba(88,196,255,.8)}
+.cell.can{background:linear-gradient(180deg,rgba(255,90,95,.75),rgba(255,90,95,.25));border-color:rgba(255,90,95,.8)}
+.slide.active .cell{animation:cellin .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k)*70ms + 900ms)}
+@keyframes cellin{from{opacity:0;transform:scaleY(.2);filter:brightness(2.4)}to{opacity:1;transform:none;filter:none}}
+
+/* ---------- rosca ---------- */
+.donut-wrap{display:grid;grid-template-columns:640px 1fr;gap:56px;align-items:center;flex:1}
+.donut{position:relative;width:620px;height:620px;justify-self:center}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.donut circle{fill:none;stroke-width:70;stroke-linecap:butt}
+.donut .seg{stroke-dasharray:var(--len) 942.5;stroke-dashoffset:calc(var(--off) * -1);filter:drop-shadow(0 0 14px var(--c))}
+.slide.active .donut .seg{animation:dash 1.4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k)*180ms + 300ms)}
+@keyframes dash{from{stroke-dasharray:0 942.5}}
+.donut .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut .ctr b{font-size:150px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.donut .ctr span{font:600 24px var(--mono);letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+.legend{display:flex;flex-direction:column;gap:22px}
+.lg{display:grid;grid-template-columns:88px 1fr;gap:24px;align-items:center;padding:26px 34px}
+.lg .n{font-size:68px;font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.lg h3{font-size:32px;font-weight:800;line-height:1.15}
+.lg p{font-size:24px;line-height:1.35;color:var(--muted);margin-top:4px}
+.c-ok{--c:#2BE48B;color:var(--green)} .c-rev{--c:#FFC24D;color:var(--amber)} .c-ins{--c:#58C4FF;color:var(--cyan)} .c-can{--c:#FF5A5F;color:var(--red)}
+.donut .seg.c-ok{stroke:#2BE48B}.donut .seg.c-rev{stroke:#FFC24D}.donut .seg.c-ins{stroke:#58C4FF}.donut .seg.c-can{stroke:#FF5A5F}
+.lg h3{color:var(--ink)}
+
+/* ---------- barras ---------- */
+.split{min-height:0;display:grid;grid-template-columns:1.55fr 1fr;gap:28px;flex:1}
+.hbars{display:flex;flex-direction:column;gap:20px;justify-content:center}
+.hb{display:grid;grid-template-columns:430px 1fr 56px;gap:22px;align-items:center}
+.hb p{font-size:26px;line-height:1.2}
+.hb .t{height:26px;border-radius:13px;background:rgba(255,255,255,.07);overflow:hidden}
+.hb .f{height:100%;border-radius:13px;width:calc(var(--v) / 5 * 100%);background:linear-gradient(90deg,var(--royal),var(--blue),var(--cyan));box-shadow:0 0 24px rgba(88,196,255,.7);transform-origin:left}
+.slide.active .hb .f{animation:grow 1.2s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*110ms + 500ms)}
+@keyframes grow{from{transform:scaleX(0)}}
+.hb b{font-size:36px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.side{display:flex;flex-direction:column;gap:24px}
+.side .glass{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.side h3{font-size:30px;font-weight:800}
+.side p{font-size:26px;line-height:1.35;color:var(--muted)}
+.bignum{font-size:88px!important;font-weight:800;line-height:1;letter-spacing:-.02em}
+
+/* ---------- linha do tempo ---------- */
+.tl{display:grid;grid-template-columns:1.9fr 1fr;gap:28px;flex:1}
+.chart{display:flex;flex-direction:column;justify-content:center}
+.chart svg{width:100%;height:auto;overflow:visible}
+.chart .ln{fill:none;stroke:var(--cyan);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 12px var(--cyan));stroke-dasharray:2400;stroke-dashoffset:0}
+.slide.active .chart .ln{animation:draw 2.2s cubic-bezier(.4,0,.2,1) .4s both}
+@keyframes draw{from{stroke-dashoffset:2400}}
+.slide.active .chart .area{animation:fade 1.2s ease 1.6s both}
+@keyframes fade{from{opacity:0}}
+.chart .dot{fill:#fff;stroke:var(--cyan);stroke-width:4}
+.slide.active .chart .dot{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--k)*200ms + 600ms)}
+@keyframes pop{from{opacity:0;transform:scale(0)}}
+.chart .dot,.chart .pulse{transform-box:fill-box;transform-origin:center}
+.chart .pulse{fill:none;stroke:var(--cyan);stroke-width:2;animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{from{transform:scale(1);opacity:.9}to{transform:scale(4.2);opacity:0}}
+.chart text{font:600 22px var(--mono);fill:var(--muted)}
+.chart .val{font:800 34px var(--sans);fill:#fff}
+.chart .gridl{stroke:rgba(255,255,255,.08);stroke-width:1}
+
+/* ---------- cartões de nota ---------- */
+.cards{display:grid;gap:24px;flex:1;align-content:start}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.cards.c2{grid-template-columns:repeat(2,1fr)}
+.nt{display:flex;flex-direction:column;gap:14px;padding:28px 32px}
+.nt .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.nt .id{font:700 26px var(--mono);letter-spacing:.04em;color:#fff}
+.chip{font:700 20px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:6px 14px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.nt h4{font-size:28px;font-weight:800;line-height:1.2}
+.nt p{font-size:26px;line-height:1.38;color:#C9D7F2}
+.nt .dt{font:600 20px var(--mono);color:var(--muted);letter-spacing:.08em;margin-top:auto}
+.cards.c2 .nt p{font-size:28px}
+
+/* ---------- escala de distância ---------- */
+.scale{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;gap:34px}
+.axis{position:relative;height:300px}
+.mk{height:300px}
+.axis .rail{position:absolute;left:0;right:0;top:170px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--cyan) 55%,var(--red));box-shadow:0 0 26px rgba(88,196,255,.6)}
+.slide.active .axis .rail{animation:railg 1.4s cubic-bezier(.3,.8,.2,1) .3s both;transform-origin:left}
+@keyframes railg{from{transform:scaleX(0)}}
+.mk{position:absolute;top:0;width:0}
+.mk .card{position:absolute;transform:translateX(-50%);padding:14px 26px;border-radius:22px;text-align:center;white-space:nowrap}
+.mk .card b{display:block;font-size:44px;font-weight:800;line-height:1.1}
+.mk .card span{font-size:22px;color:var(--muted)}
+.mk .stem{position:absolute;width:2px;margin-left:-1px;background:linear-gradient(var(--c),transparent)}
+.mk .node{position:absolute;top:164px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.12),0 0 24px var(--c)}
+.slide.active .mk{animation:rise .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*220ms + 900ms)}
+.ticks{position:relative;height:30px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;font:600 22px var(--mono);color:var(--muted)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+
+/* ---------- ações ---------- */
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;flex:1}
+.act{display:flex;flex-direction:column;gap:14px;padding:36px 34px}
+.act .n{font-size:132px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.act h3{font-size:34px;font-weight:800;line-height:1.15}
+.act p{font-size:26px;line-height:1.4;color:#C9D7F2}
+.callout{display:flex;align-items:center;gap:22px;padding:26px 38px}
+.callout p{font-size:30px;line-height:1.35}
+.callout .ic{font-size:56px;color:var(--cyan)}
+
+/* ---------- capa ---------- */
+.cover{padding:0;justify-content:center}
+.cover .copy{position:absolute;left:128px;top:240px;width:1060px;display:flex;flex-direction:column;gap:30px}
+.cover h1{font-size:120px;font-weight:800;line-height:1.02;letter-spacing:-.03em;text-transform:uppercase;
+  background:linear-gradient(100deg,#fff 20%,#7cc8ff 70%,#58C4FF);-webkit-background-clip:text;background-clip:text;color:transparent;min-height:250px}
+.cover .sub{font-size:36px;line-height:1.35;color:#CFE0FF;max-width:900px}
+.chips{display:flex;gap:16px;flex-wrap:wrap}
+.chips .chip{color:var(--cyan);font-size:22px;padding:10px 20px;background:rgba(88,196,255,.08)}
+.holo{position:absolute;right:140px;top:230px;width:620px;height:620px}
+.holo .ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(88,196,255,.5);box-shadow:0 0 40px rgba(88,196,255,.25),inset 0 0 40px rgba(88,196,255,.15)}
+.r1{animation:spin 24s linear infinite;border-style:dashed!important}
+.r2{inset:60px!important;border-color:rgba(13,106,191,.9)!important;animation:spin 18s linear infinite reverse}
+.r3{inset:120px!important;border-color:rgba(43,228,139,.5)!important;border-style:dotted!important;border-width:4px!important;animation:spin 30s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.holo .core{position:absolute;inset:180px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),rgba(13,106,191,.35) 55%,rgba(0,32,96,.5));
+  border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(14px);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 0 90px rgba(88,196,255,.5)}
+.holo .core b{font-size:120px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.holo .core span{font:700 22px var(--mono);letter-spacing:.22em;color:#CFE0FF;text-transform:uppercase}
+.holo .sat{position:absolute;left:50%;top:50%;width:0;height:0;animation:spin 12s linear infinite}
+.holo .sat i{position:absolute;left:-9px;top:-310px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 20px var(--cyan),0 0 50px var(--cyan)}
+.holo .sat.s2{animation-duration:20s;animation-direction:reverse}.holo .sat.s2 i{top:-250px;background:var(--green);box-shadow:0 0 20px var(--green)}
+
+.slide p.c-ok{color:var(--green)}.slide p.c-rev{color:var(--amber)}.slide p.c-ins{color:var(--cyan)}.slide p.c-can{color:var(--red)}
+
+/* ---------- ajuda ---------- */
+#hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:50;font:600 15px var(--mono);letter-spacing:.12em;color:var(--ink);
+  padding:10px 20px;border-radius:999px;background:rgba(10,30,80,.55);border:1px solid var(--line);backdrop-filter:blur(14px);transition:opacity .8s;pointer-events:none}
+.nav{position:fixed;top:0;bottom:0;width:14vw;z-index:30;cursor:pointer;background:none;border:0}
+#prev{left:0}#next{right:0}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<div class="floor"></div><div class="grain"></div>
+
+<div id="stage">
+ <!-- 1 CAPA -->
+ <section class="slide cover" data-title="Abertura">
+   <div class="copy">
+     <p class="eyebrow" data-l style="--i:0">Ligação nova · Regional Centro</p>
+     <h1 data-scramble="Análise de rejeições"></h1>
+     <p class="sub" data-a style="--i:3">O que as 16 notas rejeitadas dizem sobre a qualidade das evidências e dos levantamentos.</p>
+     <div class="chips" data-a style="--i:4"><span class="chip">16 notas</span><span class="chip">Visitas de jan a set/2026</span><span class="chip">Dezembro de 2026</span></div>
+   </div>
+   <div class="holo" data-a style="--i:2">
+     <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+     <div class="sat"><i></i></div><div class="sat s2"><i></i></div>
+     <div class="core"><b data-count="16">0</b><span>notas</span></div>
+   </div>
+ </section>
+
+ <!-- 2 KPIs -->
+ <section class="slide" data-title="Indicadores">
+   <p class="eyebrow" data-l style="--i:0">Visão geral</p>
+   <h2 data-l style="--i:1">Só 6 de 16 rejeições<br>se sustentam por inteiro</h2>
+   <div class="kpis">
+     <div class="glass kpi w" data-a style="--i:2"><p class="num w" data-count="16">0</p><p class="lbl">Notas analisadas</p><p class="sub">todas na regional Centro</p></div>
+     <div class="glass kpi r" data-a style="--i:3"><p class="num r" data-count="15">0</p><p class="lbl">Pendentes fora do prazo</p><p class="sub">94% do total</p></div>
+     <div class="glass kpi g" data-a style="--i:4"><p class="num g" data-count="6">0</p><p class="lbl">Rejeições procedentes</p><p class="sub">37,5% do total</p></div>
+     <div class="glass kpi b" data-a style="--i:5"><p class="num b" data-count="10">0</p><p class="lbl">Pedem alguma ação</p><p class="sub">revisar, complementar ou cancelar</p></div>
+   </div>
+   <div class="glass" data-a style="--i:6">
+     <p class="eyebrow" style="margin-bottom:14px">Varredura das 16 notas</p>
+     <div class="cells" id="cells"></div>
+   </div>
+ </section>
+
+ <!-- 3 ROSCA -->
+ <section class="slide" data-title="Veredito">
+   <p class="eyebrow" data-l style="--i:0">Análise final</p>
+   <h2 data-l style="--i:1">Quatro desfechos para as 16 notas</h2>
+   <div class="donut-wrap">
+     <div class="donut" data-a style="--i:2">
+       <svg viewBox="0 0 400 400" aria-label="Rosca com 6 procedentes, 4 a revisar, 4 com evidência insuficiente e 2 a cancelar">
+         <circle cx="200" cy="200" r="150" stroke="rgba(255,255,255,.07)"/>
+         <circle class="seg c-ok"  cx="200" cy="200" r="150" style="--len:347.4;--off:0;--k:0"/>
+         <circle class="seg c-rev" cx="200" cy="200" r="150" style="--len:229.3;--off:353.4;--k:1"/>
+         <circle class="seg c-ins" cx="200" cy="200" r="150" style="--len:229.3;--off:588.7;--k:2"/>
+         <circle class="seg c-can" cx="200" cy="200" r="150" style="--len:111.8;--off:824.0;--k:3"/>
+       </svg>
+       <div class="ctr"><b data-count="16">0</b><span>notas</span></div>
+     </div>
+     <div class="legend">
+       <div class="glass g lg" data-a style="--i:3"><div class="n c-ok" data-count="6">0</div><div><h3>Rejeição procedente</h3><p>Obra necessária, sem financiamento ou rede distante, como mostram as fotos.</p></div></div>
+       <div class="glass a lg" data-a style="--i:4"><div class="n c-rev" data-count="4">0</div><div><h3>Revisar a rejeição</h3><p>Obra simples, divergência de metragem ou obra já em execução.</p></div></div>
+       <div class="glass b lg" data-a style="--i:5"><div class="n c-ins" data-count="4">0</div><div><h3>Evidência insuficiente</h3><p>Fotos ilegíveis ou sem orçamento e projeto no SGO.</p></div></div>
+       <div class="glass r lg" data-a style="--i:6"><div class="n c-can" data-count="2">0</div><div><h3>Cancelar a solicitação</h3><p>Somente terreno no local: não cabe atendimento.</p></div></div>
+     </div>
+   </div>
+ </section>
+
+ <!-- 4 MOTIVO DA VISITA -->
+ <section class="slide" data-title="Motivo da visita">
+   <p class="eyebrow" data-l style="--i:0">Conclusão da visita</p>
+   <h2 data-l style="--i:1">Gambiarra e obra em curso lideram</h2>
+   <div class="split">
+     <div class="glass hbars" data-a style="--i:2">
+       <div class="hb" style="--v:5;--i:0"><p>Área de gambiarra</p><div class="t"><div class="f"></div></div><b>5</b></div>
+       <div class="hb" style="--v:4;--i:1"><p>Instalação em construção</p><div class="t"><div class="f"></div></div><b>4</b></div>
+       <div class="hb" style="--v:3;--i:2"><p>Obstáculo impede a execução</p><div class="t"><div class="f"></div></div><b>3</b></div>
+       <div class="hb" style="--v:2;--i:3"><p>Sem imóvel, somente terreno</p><div class="t"><div class="f"></div></div><b>2</b></div>
+       <div class="hb" style="--v:1;--i:4"><p>Caixa de medição deteriorada</p><div class="t"><div class="f"></div></div><b>1</b></div>
+       <div class="hb" style="--v:1;--i:5"><p>Endereço não localizado</p><div class="t"><div class="f"></div></div><b>1</b></div>
+     </div>
+     <div class="side">
+       <div class="glass r" data-a style="--i:3"><p class="bignum c-can">2 de 2</p><h3>“Sem imóvel” viram cancelamento</h3><p>As duas visitas com somente terreno levaram à mesma conclusão.</p></div>
+       <div class="glass b" data-a style="--i:4"><p class="bignum c-ins">15 OC</p><h3>Só 1 nota é do tipo LN</h3><p>Quase tudo chega como ordem de campo (OC).</p></div>
+     </div>
+   </div>
+ </section>
+
+ <!-- 5 LINHA DO TEMPO -->
+ <section class="slide" data-title="Linha do tempo">
+   <p class="eyebrow" data-l style="--i:0">Quando as visitas terminaram</p>
+   <h2 data-l style="--i:1">Pico em maio, resposta<br>em poucos dias</h2>
+   <div class="tl">
+     <div class="glass chart" data-a style="--i:2"><svg id="tlsvg" viewBox="0 0 1160 440" role="img" aria-label="Serviços concluídos por mês, de janeiro a setembro de 2026"></svg></div>
+     <div class="side">
+       <div class="glass b" data-a style="--i:3"><p class="bignum c-ins"><span data-count="4.4" data-dec="1">0</span> d</p><h3>Média até concluir</h3><p>Do início da avaria ao fim do serviço.</p></div>
+       <div class="glass a" data-a style="--i:4"><p class="bignum c-rev"><span data-count="10">0</span> d</p><h3>Maior intervalo</h3><p>Nota 1112701418, concluída em 19/05.</p></div>
+     </div>
+   </div>
+ </section>
+
+ <!-- 6 PROCEDENTES -->
+ <section class="slide" data-title="Procedentes">
+   <p class="eyebrow c-ok" data-l style="--i:0">Procedentes · 6 notas</p>
+   <h2 data-l style="--i:1">Rejeições que ficam de pé</h2>
+   <div class="cards c3" id="cards-ok"></div>
+ </section>
+
+ <!-- 7 REVISAR -->
+ <section class="slide" data-title="Revisar">
+   <p class="eyebrow c-rev" data-l style="--i:0">Revisar · 4 notas</p>
+   <h2 data-l style="--i:1">Rejeições que pedem<br>uma segunda análise</h2>
+   <div class="cards c2" id="cards-rev"></div>
+ </section>
+
+ <!-- 8 EVIDENCIAS + CANCELAR -->
+ <section class="slide" data-title="Evidências e cancelamentos">
+   <p class="eyebrow" data-l style="--i:0"><span class="c-ins">Evidência insuficiente · 4</span> &nbsp;|&nbsp; <span class="c-can">Cancelar · 2</span></p>
+   <h2 data-l style="--i:1">Faltam provas, ou falta imóvel</h2>
+   <div class="cards c3" id="cards-mix"></div>
+ </section>
+
+ <!-- 9 DISTANCIA -->
+ <section class="slide" data-title="Distância da rede">
+   <p class="eyebrow" data-l style="--i:0">Distância até a rede BT</p>
+   <h2 data-l style="--i:1">Quanto mais longe a rede,<br>mais firme a rejeição</h2>
+   <div class="scale">
+     <div class="axis" id="axis"></div>
+     <div class="ticks" id="ticks"></div>
+     <div class="cmp">
+       <div class="glass g" data-a style="--i:5"><h3 style="font-size:30px;font-weight:800">Procedentes: 150 m a 5.200 m</h3><p style="font-size:26px;color:var(--muted);margin-top:8px;line-height:1.35">Distâncias que exigem rede nova e, em geral, financiamento.</p></div>
+       <div class="glass a" data-a style="--i:6"><h3 style="font-size:30px;font-weight:800">A revisar: 45 m previstos</h3><p style="font-size:26px;color:var(--muted);margin-top:8px;line-height:1.35">Projeto prevê 45 m, a rejeição cita mais de 60 m: a metragem diverge.</p></div>
+     </div>
+   </div>
+ </section>
+
+ <!-- 10 ACOES -->
+ <section class="slide" data-title="Próximos passos">
+   <p class="eyebrow" data-l style="--i:0">Proposta de encaminhamento</p>
+   <h2 data-l style="--i:1">Dez notas para destravar</h2>
+   <div class="acts">
+     <div class="glass g act" data-a style="--i:2"><p class="n c-ok" data-count="6">0</p><h3>Manter a rejeição</h3><p>Seguir com o orçamento de obra para o cliente.</p></div>
+     <div class="glass a act" data-a style="--i:3"><p class="n c-rev" data-count="4">0</p><h3>Revisar o enquadramento</h3><p>Conferir metragem, trafo e padrão antes de decidir.</p></div>
+     <div class="glass b act" data-a style="--i:4"><p class="n c-ins" data-count="4">0</p><h3>Completar evidências</h3><p>Refazer fotos e anexar orçamento e projeto no SGO.</p></div>
+     <div class="glass r act" data-a style="--i:5"><p class="n c-can" data-count="2">0</p><h3>Cancelar</h3><p>Encerrar as solicitações de somente terreno.</p></div>
+   </div>
+   <div class="glass b callout" data-a style="--i:6"><span class="ic">◈</span><p>15 das 16 notas já estão <b>fora do prazo</b>: priorize as 10 que pedem ação.</p></div>
+ </section>
+</div>
+
+<div id="hud">
+  <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+  <div class="hud-t"><i></i>Análise de rejeições // Regional Centro</div>
+  <div class="hud-r" id="ttl">ABERTURA</div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="hud-f"><span>Ligação nova · Rejeições</span><span><b id="pg">01</b> / <span id="tot">10</span></span></div>
+</div>
+<button class="nav" id="prev" aria-label="Slide anterior"></button>
+<button class="nav" id="next" aria-label="Próximo slide"></button>
+<div id="hint">← → NAVEGAR &nbsp;·&nbsp; F TELA CHEIA</div>
+
+<script>
+/* dados da aba Planilha1; categoria a partir da coluna ANÁLISE FINAL */
+const NOTES=[
+ {n:'1112763810',v:'Área de gambiarra',d:'15/05',c:'ok',t:'Rejeição de acordo com as fotos; necessita de obras.'},
+ {n:'1109741597',v:'Obstáculo, sem acesso',d:'29/01',c:'ok',t:'Necessita de obras; local sem rede e com financiamento.'},
+ {n:'1112093298',v:'Obstáculo, sem acesso',d:'22/04',c:'ok',t:'Rede BT a mais de 500 m do imóvel e passagem obstruída.'},
+ {n:'1112701418',v:'Obstáculo, sem acesso',d:'19/05',c:'ok',t:'Rede BT mais próxima a 150 m, sem financiamento. Documento conforme.'},
+ {n:'1114365510',v:'Área de gambiarra',d:'27/07',c:'ok',t:'Rede BT a mais de 5.200 m; área com 20 imóveis em gambiarra.'},
+ {n:'1115726360',v:'Área de gambiarra',d:'15/09',c:'ok',t:'Cliente a 1 km da rede mais próxima. Única pendente no prazo.'},
+ {n:'1110735501',v:'Instalação em construção',d:'04/03',c:'rev',h:'Metragem diverge',t:'Troca de um único poste e 45 m de cabo em projeto; a rejeição cita mais de 60 m. Posse ok.'},
+ {n:'1112244113',v:'Caixa de medição deteriorada',d:'29/04',c:'rev',h:'Sem obra de rede',t:'Só troca de padrão e trafo de 10 kVA. A rede BT já existe no local.'},
+ {n:'1112603775',v:'Instalação em construção',d:'07/05',c:'rev',h:'Trafo, sem financ.',t:'Troca de trafo mono para trifásico. Documentação ok; pode ser uma oficina.'},
+ {n:'1112726362',v:'Área de gambiarra',d:'14/05',c:'rev',h:'Obra em execução',t:'Sem levantamento ou projeto no SGO, e a obra já está em execução.'},
+ {n:'1110594129',v:'Instalação em construção',d:'26/02',c:'ins',h:'Processo judicial',t:'Documento de processo judicial; evidências insuficientes para rejeitar.'},
+ {n:'1113467934',v:'Endereço não localizado',d:'13/06',c:'ins',h:'Sem orçamento',t:'Só há rede MT por perto, mas não há orçamento no SGO.'},
+ {n:'1113600564',v:'Área de gambiarra',d:'22/06',c:'ins',h:'Fotos ilegíveis',t:'Evidências ilegíveis; a metragem de rede até o cliente não está explícita.'},
+ {n:'1114623828',v:'Instalação em construção',d:'06/08',c:'ins',h:'Sem PG próximo',t:'Pede rede BT, sem evidência de PG; conjunto de 5 clientes com solicitação de LN.'},
+ {n:'1113601379',v:'Sem imóvel, só terreno',d:'22/06',c:'can',h:'Cancelar',t:'Só há terreno no local: caso de cancelamento, não de atendimento.'},
+ {n:'1114274718',v:'Sem imóvel, só terreno',d:'22/07',c:'can',h:'Cancelar',t:'Só há terreno no local: caso de cancelamento, não de atendimento.'}
+];
+const CAT={ok:{g:'g',l:'Procedente'},rev:{g:'a',l:'Revisar'},ins:{g:'b',l:'Evidência'},can:{g:'r',l:'Cancelar'}};
+const COL={ok:'var(--green)',rev:'var(--amber)',ins:'var(--cyan)',can:'var(--red)'};
+function card(x,i){
+  return `<div class="glass ${CAT[x.c].g} nt" data-a style="--i:${i+2}">
+   <div class="top"><span class="id">${x.n}</span><span class="chip" style="color:${COL[x.c]}">${x.h||CAT[x.c].l}</span></div>
+   <h4>${x.v}</h4><p>${x.t}</p><span class="dt">VISITA ${x.d}/2026</span></div>`;
+}
+const by=c=>NOTES.filter(n=>n.c===c);
+document.getElementById('cards-ok').innerHTML=by('ok').map(card).join('');
+document.getElementById('cards-rev').innerHTML=by('rev').map(card).join('');
+document.getElementById('cards-mix').innerHTML=[...by('ins'),...by('can')].map(card).join('');
+document.getElementById('cells').innerHTML=NOTES.map((x,k)=>`<div class="cell ${x.c}" style="--k:${k}" title="${x.n}"></div>`).join('');
+
+/* linha do tempo: visitas concluídas por mês */
+(function(){
+  const m=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set'],v=[1,1,1,2,4,3,2,1,1];
+  const X=i=>70+i*127.5,Y=q=>370-q*72;
+  const pts=v.map((q,i)=>[X(i),Y(q)]);
+  let d=`M${pts[0][0]},${pts[0][1]}`;
+  for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,e]=pts[i],mx=(a+c)/2;d+=` C${mx},${b} ${mx},${e} ${c},${e}`}
+  let s=`<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58C4FF" stop-opacity=".45"/><stop offset="1" stop-color="#58C4FF" stop-opacity="0"/></linearGradient></defs>`;
+  for(let q=0;q<=4;q++)s+=`<line class="gridl" x1="30" x2="1130" y1="${Y(q)}" y2="${Y(q)}"/>`;
+  s+=`<path class="area" d="${d} L${X(8)},${Y(0)} L${X(0)},${Y(0)}Z" fill="url(#ag)"/><path class="ln" d="${d}"/>`;
+  pts.forEach((p,i)=>{
+    s+=`<circle class="dot" style="--k:${i}" cx="${p[0]}" cy="${p[1]}" r="11"/>`;
+    s+=`<text class="val" x="${p[0]}" y="${p[1]-26}" text-anchor="middle">${v[i]}</text>`;
+    s+=`<text x="${p[0]}" y="425" text-anchor="middle">${m[i].toUpperCase()}</text>`;
+  });
+  s+=`<circle class="pulse" cx="${pts[4][0]}" cy="${pts[4][1]}" r="11"/>`;
+  document.getElementById('tlsvg').innerHTML=s;
+})();
+
+/* escala logarítmica de distância, 100 m a 10 km */
+(function(){
+  const W=1664,pos=m=>(Math.log10(m)-2)/2*W;
+  const pts=[{m:150,l:'150 m',s:'rede BT mais próxima',c:'var(--green)'},
+             {m:500,l:'500 m+',s:'passagem obstruída',c:'var(--green)'},
+             {m:1000,l:'1 km',s:'cliente isolado',c:'var(--cyan)'},
+             {m:5200,l:'5.200 m',s:'20 imóveis em gambiarra',c:'var(--red)'}];
+  document.getElementById('axis').innerHTML='<div class="rail"></div>'+pts.map((p,i)=>`<div class="mk" style="left:${pos(p.m)}px;--i:${i};--c:${p.c}">
+      <div class="glass card" style="bottom:150px;border-color:${p.c}"><b style="color:${p.c}">${p.l}</b><span>${p.s}</span></div>
+      <div class="stem" style="top:150px;height:20px"></div><div class="node"></div></div>`).join('');
+  document.getElementById('ticks').innerHTML=[100,300,1000,3000].map(m=>`<span style="left:${pos(m)}px">${m>=1000?m/1000+' km':m+' m'}</span>`).join('');
+})();
+
+/* fundo de partículas */
+(function(){
+  const cv=document.getElementById('fx'),x=cv.getContext('2d');let w,h,P=[];
+  function size(){w=cv.width=innerWidth;h=cv.height=innerHeight;P=Array.from({length:Math.round(w*h/20000)},()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35}))}
+  addEventListener('resize',size);size();
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  (function loop(){
+    x.clearRect(0,0,w,h);
+    for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;
+      x.fillStyle='rgba(120,200,255,.7)';x.beginPath();x.arc(p.x,p.y,1.6,0,6.3);x.fill()}
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j],dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy;
+      if(d<22000){x.strokeStyle=`rgba(88,196,255,${.16*(1-d/22000)})`;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}
+    if(!still)requestAnimationFrame(loop);
+  })();
+})();
+
+/* motor do deck */
+const stage=document.getElementById('stage'),hud=document.getElementById('hud'),S=[...document.querySelectorAll('.slide')];
+let cur=-1;
+function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080),t=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`;
+  stage.style.transform=t;
+  hud.style.cssText=`position:fixed;left:0;top:0;width:1920px;height:1080px;z-index:20;pointer-events:none;transform-origin:0 0;transform:${t}`}
+addEventListener('resize',fit);fit();
+document.getElementById('tot').textContent=String(S.length).padStart(2,'0');
+
+const GL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&/<>+';
+function scramble(el){const t=el.dataset.scramble.toUpperCase(),T=t.length;let f=0;
+  clearInterval(el._t);el._t=setInterval(()=>{f++;
+    el.textContent=[...t].map((ch,i)=>ch===' '?' ':(i<f*T/22?ch:GL[Math.random()*GL.length|0])).join('');
+    if(f>=22){clearInterval(el._t);el.textContent=t}},45)}
+function counters(root){root.querySelectorAll('[data-count]').forEach(el=>{
+  const to=+el.dataset.count,dec=+(el.dataset.dec||0),t0=performance.now()+400,dur=1400;
+  const fmt=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  el.textContent=fmt(0);
+  (function s(now){const k=Math.min(Math.max((now-t0)/dur,0),1),e=1-Math.pow(1-k,4);el.textContent=fmt(to*e);if(k<1)requestAnimationFrame(s)})(performance.now())})}
+
+function go(n){
+  n=Math.max(0,Math.min(S.length-1,n));if(n===cur)return;
+  S.forEach((s,i)=>{s.classList.toggle('active',i===n);s.classList.toggle('past',i<n)});
+  cur=n;
+  document.getElementById('pg').textContent=String(n+1).padStart(2,'0');
+  document.getElementById('ttl').textContent=S[n].dataset.title.toUpperCase();
+  document.getElementById('prog').style.width=((n+1)/S.length*100)+'%';
+  counters(S[n]);S[n].querySelectorAll('[data-scramble]').forEach(scramble);
+  try{history.replaceState(null,'','#'+(n+1))}catch(e){}
+}
+document.getElementById('next').onclick=()=>go(cur+1);
+document.getElementById('prev').onclick=()=>go(cur-1);
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();go(cur+1)}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(cur-1)}
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})}
+});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)go(cur+(d<0?1:-1));tx=null});
+addEventListener('pointermove',e=>{const g=e.target.closest?.('.glass');if(!g)return;const r=g.getBoundingClientRect();
+  g.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');g.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%')});
+setTimeout(()=>document.getElementById('hint').style.opacity=0,5000);
+go(Math.max(0,(parseInt(location.hash.slice(1))||1)-1));
+</script>
+</body>
+</html>
