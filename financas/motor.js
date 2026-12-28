@@ -30,6 +30,22 @@ export function dividir(valor, n) {
     : 0))
 }
 
+// Limite sugerido por classificação, em % da renda fixa. Vale até a pessoa definir o dela.
+export const SUGESTAO = {
+  'Moradia': 30,
+  'Alimentação': 15,
+  'Transporte': 10,
+  'Saúde': 8,
+  'Educação': 8,
+  'Compras': 8,
+  'Lazer': 6,
+  'Família': 5,
+  'Fast food': 4,
+  'Assinaturas': 4,
+  'Outros': 2,
+}
+export const mesmaCat = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
 export function criarMotor(docs, hoje) {
   const por = k => docs.filter(d => d.k === k)
   const contas = por('conta')
@@ -484,6 +500,46 @@ export function criarMotor(docs, hoje) {
   }
 
   /**
+   * Gasto de cada classificação contra o limite dela. `livre` é o que ainda dá para gastar no mês inteiro:
+   * renda fixa menos o que já foi gasto, o que ainda vence e o aporte das metas, sem passar do saldo previsto.
+   */
+  function orcamento(mes) {
+    const t = totais(mes)
+    const renda = rendaFixa(mes)
+    const livre = renda
+      ? Math.max(0, Math.min(renda - t.despesa - soma(metas, x => metaMensal(x)), previsao(mes)))
+      : null
+    const tetos = por('teto')
+    const gastos = [
+      ...t.categorias.filter(([, v]) => v > 0),
+      ...tetos.filter(x => !t.categorias.some(([cat, v]) => v > 0 && mesmaCat(cat, x.cat))).map(x => [x.cat, 0]),
+    ]
+    const itens = gastos.map(([cat, gasto]) => {
+      const meu = tetos.find(x => mesmaCat(x.cat, cat))
+      const teto = meu?.valor || Math.round(renda * (SUGESTAO[cat] || 0) / 100)
+      const resta = teto - gasto
+      return {
+        cat,
+        id: meu?.id,
+        gasto,
+        teto,
+        resta,
+        pode: livre === null
+          ? resta
+          : Math.min(resta, livre),
+        nivel: !teto
+          ? null
+          : resta <= 0
+            ? 'ruim'
+            : gasto >= teto * 0.8
+              ? 'atencao'
+              : 'bom',
+      }
+    })
+    return { renda, livre, itens }
+  }
+
+  /**
    * Simula uma compra. `compra`: { valor, data, cartao?, conta?, parcelas }.
    * Inviável: estoura o limite ou deixa o caixa negativo. Arriscado: tira dinheiro das metas
    * ou compromete 80% ou mais da renda fixa. Aceitável: o resto.
@@ -632,6 +688,7 @@ export function criarMotor(docs, hoje) {
     rendaFixa,
     metaMensal,
     aporteSeguro,
+    orcamento,
     simular,
   }
 }
@@ -1029,6 +1086,7 @@ const FORMATO = {
   meta: d => int(d.alvo) && int(d.guardado) && (d.aporte == null
     ? mesOk(d.prazo)
     : int(d.aporte) && (d.aporte > 0 || (d.aporte === 0 && d.guardado >= d.alvo))),
+  teto: d => int(d.valor) && d.valor > 0 && typeof d.cat === 'string' && !!d.cat.trim(),
   config: d => d.foto == null || /^data:image\/jpeg;base64,[\w+/=]+$/.test(d.foto),
 }
 /** Lê a cópia e só devolve os itens se o painel conseguir fazer as contas com eles. */

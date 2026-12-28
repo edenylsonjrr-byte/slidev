@@ -90,8 +90,8 @@ export function exemplo(hoje) {
   }
   const de = conta => ({ conta })
   const no = cartao => ({ cartao })
-  fixa('salario1', 'receita', '1ª quinzena', 235000, 5, 'Salário', 'Mensal', de('caixa'))
-  fixa('salario2', 'receita', '2ª quinzena', 235000, 20, 'Salário', 'Mensal', de('caixa'))
+  fixa('salario1', 'receita', '1ª quinzena', 250000, 5, 'Salário', 'Mensal', de('caixa'))
+  fixa('salario2', 'receita', '2ª quinzena', 250000, 20, 'Salário', 'Mensal', de('caixa'))
   fixa('aluguel', 'despesa', 'Aluguel', 115000, 10, 'Moradia', 'Aluguel', de('caixa'), { pix: true, dest: 'Imobiliária Lar' })
   fixa('luz', 'despesa', 'Conta de luz', 14870, 14, 'Moradia', 'Luz', de('caixa'))
   fixa('internet', 'despesa', 'Internet', 9990, 18, 'Moradia', 'Internet', de('caixa'))
@@ -137,10 +137,12 @@ export function exemplo(hoje) {
     gasto(16, 'Hortifruti', 11290, 'Alimentação', 'Mercado', de('nubank'), { pix: true, dest: 'Hortifruti Central' })
     gasto(17, 'Combustível', 18000, 'Transporte', 'Combustível', no('c-inter'))
     gasto(21, 'Jantar', 12650, 'Alimentação', 'Restaurante', no('c-nubank'))
+    gasto(19, 'Hambúrguer', 9800, 'Fast food', 'Hambúrguer', de('nubank'))
+    gasto(23, 'Pizza', 7450, 'Fast food', 'Pizza', de('nubank'))
     gasto(24, 'Lanche', 2850, 'Alimentação', 'Padaria', de('carteira'))
     for (const [para, valor, d] of [
       ['inter', 105000, '06'],
-      ['nubank', 48000, '05'],
+      ['nubank', 66000, '05'],
     ]) {
       if (`${m}-${d}` <= hoje) {
         docs.push({
@@ -187,6 +189,18 @@ export function exemplo(hoje) {
       primeira: dataNoMes(inicio, 15),
       credito: null,
       pagas,
+    },
+    {
+      k: 'teto',
+      id: 'teto1',
+      cat: 'Fast food',
+      valor: 15000,
+    },
+    {
+      k: 'teto',
+      id: 'teto2',
+      cat: 'Compras',
+      valor: 100000,
     },
     {
       k: 'meta',

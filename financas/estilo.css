@@ -1110,6 +1110,9 @@ button.bola::before {
 .trilho i.neg {
   background: light-dark(#d93025, #ff9087);
 }
+.trilho i.perto {
+  background: light-dark(#d08a12, #f3bd5c);
+}
 .trilho i.verde {
   background: light-dark(#17935a, #74d6a0);
 }
@@ -1134,6 +1137,38 @@ button.barra {
   border-radius: 8px;
   background: none;
   text-align: left;
+}
+.barra small,
+.aviso-c {
+  display: flex;
+  margin-top: 6px;
+  color: var(--suave);
+  font-size: 14px;
+}
+.barra small {
+  margin-top: 2px;
+}
+.aviso-c {
+  gap: 6px;
+  font-weight: 600;
+}
+.aviso-c svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  stroke-width: 2.6;
+}
+.aviso-c.ruim {
+  color: var(--ruim);
+}
+.aviso-c.atencao {
+  color: var(--atencao);
+}
+.aviso-c.bom {
+  color: var(--bom);
+}
+.dica .num {
+  color: var(--tinta);
 }
 .tres {
   display: grid;
@@ -1808,14 +1843,6 @@ details summary {
   .contas .selo {
     display: flex;
     margin: 2px 0;
-  }
-}
-@media (max-width: 899px) {
-  .desmonta {
-    display: contents;
-  }
-  .desmonta .depois {
-    order: 1;
   }
 }
 @media (min-width: 900px) {

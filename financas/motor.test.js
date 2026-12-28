@@ -756,3 +756,91 @@ it('metas: o aporte define o prazo e o recomendado preserva contas, faturas e sa
     { k: 'config', id: 'config', foto: 'https://exemplo.com/x.png' },
   ]))
 })
+
+it('limites: o da pessoa vence o sugerido e nunca libera mais que a sobra do mês', () => {
+  const gasto = (id, cat, valor) => mov(id, {
+    cat,
+    valor,
+    data: HOJE,
+    conta: 'a',
+    baixa: { data: HOJE, conta: 'a', historica: false },
+  })
+  const salario = {
+    k: 'serie',
+    id: 's',
+    tipo: 'receita',
+    exc: {},
+    vers: [
+      {
+        de: '2026-06',
+        desc: 's',
+        valor: 300000,
+        dia: 20,
+        freq: 'mensal',
+        mesAnual: '01',
+        cat: 'Salário',
+        conta: 'a',
+        cartao: null,
+      },
+    ],
+  }
+  const docs = [
+    A,
+    gasto('x', 'Fast food', 16000),
+    gasto('y', 'Compras', 10000),
+    gasto('z', 'Transporte', 25000),
+    gasto('w', 'Presentes', 5000),
+    {
+      k: 'teto',
+      id: 't',
+      cat: 'fast food',
+      valor: 15000,
+    },
+    {
+      k: 'teto',
+      id: 't2',
+      cat: 'Pets',
+      valor: 20000,
+    },
+  ]
+  const ver = (extra) => {
+    const o = criarMotor([
+      ...docs,
+      ...extra,
+    ], HOJE).orcamento('2026-06')
+    return {
+      ...o,
+      por: Object.fromEntries(o.itens.map(i => [i.cat, i])),
+    }
+  }
+  const o = ver([salario])
+  assert.equal(o.livre, 300000 - 56000)
+  assert.deepEqual([o.por['Fast food'].nivel, o.por['Fast food'].resta, o.por['Fast food'].id], ['ruim', -1000, 't'])
+  assert.deepEqual([o.por.Compras.nivel, o.por.Compras.teto, o.por.Compras.pode], ['bom', 24000, 14000])
+  assert.equal(o.por.Transporte.nivel, 'atencao')
+  assert.equal(o.por.Presentes.nivel, null)
+  assert.deepEqual([o.por.Pets.gasto, o.por.Pets.pode], [0, 20000])
+  // sobra do mês menor que o limite: vale a sobra
+  assert.equal(ver([
+    salario,
+    gasto('v', 'Moradia', 240000),
+  ]).por.Compras.pode, 4000)
+  assert.equal(ver([
+    salario,
+    gasto('v', 'Moradia', 290000),
+  ]).livre, 0)
+  // sem renda, só valem os limites da pessoa
+  const s = ver([])
+  assert.deepEqual([s.livre, s.por.Compras.nivel, s.por.Pets.pode], [null, null, 20000])
+  assert.throws(() => lerCopia(JSON.stringify({
+    itens: [
+      A,
+      {
+        k: 'teto',
+        id: 't',
+        cat: 'X',
+        valor: 0,
+      },
+    ],
+  }), HOJE))
+})

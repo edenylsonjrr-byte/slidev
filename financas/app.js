@@ -1,6 +1,6 @@
 import { copia, demonstrar, emDemo, estaPronto, gravar, gravarPerfil, iniciar, lista, noClaude, novoId, pega } from './dados.js'
 import { exemplo } from './exemplo.js'
-import { apagarSerie, baixado, centavos, comuns, criarMotor, dataNoMes, dataOk, difMes, documento, editarSerie, fimDoMes, inteiro, lerCopia, mesDe, mesFechado, obrig, semBaixa, somaMes } from './motor.js'
+import { apagarSerie, baixado, centavos, comuns, criarMotor, dataNoMes, dataOk, difMes, documento, editarSerie, fimDoMes, inteiro, lerCopia, mesDe, mesFechado, mesmaCat, obrig, semBaixa, somaMes } from './motor.js'
 
 // ---------- utilidades ----------
 const $ = s => document.querySelector(s)
@@ -106,6 +106,7 @@ const CATS = {
   despesa: {
     'Moradia': 'Aluguel,Condomínio,Luz,Água,Gás,Internet,Manutenção',
     'Alimentação': 'Mercado,Restaurante,Delivery,Padaria',
+    'Fast food': 'Hambúrguer,Pizza,Delivery,Lanche',
     'Transporte': 'Combustível,Aplicativo,Ônibus e metrô,Estacionamento,Manutenção',
     'Saúde': 'Farmácia,Consulta,Plano de saúde,Academia',
     'Educação': 'Mensalidade,Curso,Livros',
@@ -270,14 +271,53 @@ const nada = t => `<p class="vazio">${t}</p>`
 const mais = (texto, atributos, cls = '') => `<button class="bt pq claro ${cls}" ${atributos}>${ico('soma')}${texto}</button>`
 const col = (...x) => `<div class="col">${x.join('')}</div>`
 const ponto = (cls, rotulo, valor, chave) => `<span class="ponto ${cls}"><i></i>${rotulo} ${conta(chave, valor)}</span>`
-/** Barras horizontais. Item: [nome, valor, cor?] */
-function barras(itens) {
-  const max = Math.max(1, ...itens.map(i => Math.abs(i[1])))
-  return `<div class="barras">${itens.map(([n, v, cor]) => `<div class="barra"><div class="leg"><span>${esc(n)}</span>${R(v)}</div><div class="trilho"><i class="${v < 0
-    ? 'neg'
-    : ''}" style="width:${Math.abs(v) / max * 100}%${cor
-    ? `;background:${cor}`
-    : ''}"></i></div></div>`).join('')}</div>`
+/** Cada classificação com o gasto, o limite e o que fazer com ela neste mês. */
+function classificacoes() {
+  const { renda, livre, itens } = M.orcamento(S.mes)
+  const passado = S.mes < M.mesAtual
+  const dica = ({ nivel, resta, pode }) => {
+    if (passado) {
+      return resta < 0
+        ? `Passou ${reais(-resta)} do limite.`
+        : `Ficou ${reais(resta)} abaixo do limite.`
+    }
+    if (nivel === 'ruim') {
+      return resta
+        ? `Não gaste mais aqui: passou ${reais(-resta)} do limite.`
+        : 'Não gaste mais aqui: chegou no limite.'
+    }
+    if (pode <= 0)
+      return 'Segure: há limite aqui, mas a renda do mês já está comprometida.'
+    return nivel === 'atencao'
+      ? `Quase no limite: gaste no máximo mais ${reais(pode)}.`
+      : `Pode gastar mais ${reais(pode)}${livre === null
+        ? '.'
+        : ' sem comprometer sua renda.'}`
+  }
+  const linhas = itens.map((x) => {
+    // Mês encerrado não pede cuidado: ou passou, ou ficou dentro.
+    const i = passado && x.nivel === 'atencao'
+      ? { ...x, nivel: 'bom' }
+      : x
+    const pct = i.teto && Math.round(i.gasto / i.teto * 100)
+    return `<button class="barra" data-acao="form" data-nome="teto" data-cat="${esc(i.cat)}" aria-label="${i.id ? 'Editar' : 'Definir'} limite de ${esc(i.cat)}"><span class="leg"><span>${esc(i.cat)}</span>${R(i.gasto)}</span>${i.nivel
+      ? `<span class="trilho"><i class="${{ ruim: 'neg', atencao: 'perto' }[i.nivel] || ''}" style="width:${Math.min(100, pct)}%"></i></span><span class="aviso-c ${i.nivel}">${ico({ ruim: 'fecha', atencao: 'alerta', bom: 'ok' }[i.nivel])}${dica(i)}</span><small>${pct}% do limite${i.id ? '' : ' sugerido'} de ${reais(i.teto)}</small>`
+      : '<small>Sem limite. Toque para definir.</small>'}</button>`
+  }).join('')
+  const topo = passado || !itens.length
+    ? ''
+    : livre === null
+      ? '<p class="dica"><span>Cadastre sua renda fixa para ver quanto ainda dá para gastar no mês.</span></p>'
+      : `<p class="dica"><span>${livre
+        ? `Você ainda pode gastar <b class="num">${reais(livre)}</b> ${S.mes === M.mesAtual
+          ? 'neste mês'
+          : `em ${nomeMes(S.mes)}`}, somando todas as classificações. Contas, faturas e metas já estão descontadas.`
+        : 'Sua renda deste mês já está toda comprometida com gastos, contas e metas. Evite novos gastos.'}</span></p>`
+  return sec('Para onde foi o dinheiro', `${topo}${linhas
+    ? `<div class="barras">${linhas}</div>`
+    : nada('Os gastos do mês aparecem aqui. Toque em Classificação para criar uma e definir o limite dela.')}${renda && itens.some(i => i.nivel && !i.id)
+    ? '<p class="suave peq">Limite sugerido é uma porcentagem da sua renda fixa. Toque na classificação para usar o seu valor.</p>'
+    : ''}`, mais('Classificação', 'data-acao="form" data-nome="teto"'))
 }
 /** Medidor em meia-lua: o ponteiro anda de `de` até `pct`. `zonas` são os limites do verde e do âmbar. */
 function medidor(pct, zonas, rotulo, de = 0) {
@@ -406,12 +446,9 @@ const telas = {
     const pendencias = sec(`${maiuscula(nomeMes(S.mes))} · pendências`, `${seletor()}<div class="pontos">${ponto('ruim', 'Falta pagar', soma('despesa'), 'fp')}${ponto('atencao', 'Falta receber', soma('receita'), 'fr')}</div>${pend.length
       ? lista2(pend)
       : nada('Tudo em dia. Nada em aberto neste mês.')}${semFat}${fecha}`, mais('Conta fixa', 'data-acao="nova" data-tipo="despesa" data-fixa="1"'))
-    const cat = M.totais(S.mes).categorias.filter(c => c[1] > 0)
-    return `<div class="col desmonta"><h1>${ola}${M.config.nome
+    return `<div class="col"><h1>${ola}${M.config.nome
       ? `, ${esc(M.config.nome)}`
-      : ''}</h1>${heroi}${lista}${sec('Para onde foi o dinheiro', cat.length
-      ? barras(cat)
-      : nada('Os gastos do mês aparecem aqui, separados por categoria.'), '', 'depois')}</div>${col(pendencias)}`
+      : ''}</h1>${heroi}${lista}</div>${col(pendencias, classificacoes())}`
   },
 
   contas() {
@@ -1038,6 +1075,9 @@ function catsDe(tipo) {
             ...(d.vers || []).map(v => v.cat),
           ]
         : [])).filter(Boolean),
+      ...(tipo === 'despesa'
+        ? lista().filter(d => d.k === 'teto').map(d => d.cat)
+        : []),
     ]),
   ]
 }
@@ -1449,6 +1489,63 @@ const forms = {
       apagar: e && (async () => await perguntar(`Apagar ${e.nome}?`, 'As parcelas pagas somem do extrato e voltam para o saldo.', [
         ['s', 'Apagar', 'perigo'],
       ]) && salvar([], [id], 'Empréstimo apagado')),
+    }
+  },
+
+  teto({ cat } = {}) {
+    const doc = c => lista().find(d => d.k === 'teto' && mesmaCat(d.cat, c))
+    const antigo = cat && doc(cat)
+    const mes = S.mes < M.mesAtual
+      ? M.mesAtual
+      : S.mes
+    const { renda, itens } = M.orcamento(mes)
+    const daCat = c => itens.find(i => mesmaCat(i.cat, c))
+    return {
+      titulo: cat
+        ? `Limite de ${esc(cat)}`
+        : 'Nova classificação',
+      corpo: `${cat
+        ? `<input type="hidden" name="cat" value="${esc(cat)}">`
+        : `${campo('Classificação', inp('cat', '', 'list="cats" maxlength="40" required autocomplete="off" placeholder="Ex.: fast food"'))}<datalist id="cats">${catsDe('despesa').filter(c => !doc(c)).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`}
+        ${campo('Quanto posso gastar por mês', valorInp('valor', antigo?.valor || (cat && daCat(cat)?.teto), 'required'))}
+        <p class="dica" id="f-dica" role="status"></p>`,
+      botao: 'Salvar',
+      montar(f) {
+        const ver = () => {
+          const v = centavosOu0(f.elements.valor.value)
+          const c = f.elements.cat.value
+          const outros = itens.filter(i => i.id && !mesmaCat(i.cat, c)).reduce((s, i) => s + i.teto, 0)
+          const pct = n => Math.round(n / renda * 100)
+          f.querySelector('#f-dica').textContent = [
+            !renda
+              ? 'Cadastre sua renda fixa para ver quanto isso pesa nela.'
+              : v
+                ? `São ${pct(v)}% da sua renda fixa de ${reais(renda)}.${outros
+                  ? ` Com os outros limites que você definiu, ${pct(v + outros)}%.`
+                  : ''}`
+                : `Sua renda fixa é ${reais(renda)}.`,
+            c.trim() && `Em ${nomeMes(mes)} já foram ${reais(daCat(c)?.gasto || 0)}.`,
+          ].filter(Boolean).join(' ')
+        }
+        f.addEventListener('input', ver)
+        ver()
+      },
+      async salvar(v) {
+        const nome = obrig(v.cat, 'Dê um nome à classificação.')
+        if (!cat && doc(nome))
+          throw new Error('Essa classificação já tem limite. Toque nela na lista para mudar o valor.')
+        await salvar([
+          {
+            k: 'teto',
+            id: antigo?.id || novoId(),
+            // Mesmo nome de uma que já existe, com outra grafia, é a mesma classificação.
+            cat: cat || catsDe('despesa').find(c => mesmaCat(c, nome)) || nome,
+            valor: centavos(v.valor),
+          },
+        ], [], 'Limite salvo')
+      },
+      apagar: antigo && (() => salvar([], [antigo.id], 'Limite apagado')),
+      textoApagar: 'Apagar limite',
     }
   },
 
@@ -1979,6 +2076,13 @@ function retrato() {
       aporte_por_mes: v(M.metaMensal(m)),
       prazo: m.prazo,
     })),
+    limites_por_classificacao: M.orcamento(S.mes).itens.filter(i => i.teto).map(i => ({
+      classificacao: i.cat,
+      gasto: v(i.gasto),
+      limite: v(i.teto),
+      limite_sugerido_pelo_painel: !i.id,
+    })),
+    ainda_pode_gastar_no_mes: v(M.orcamento(S.mes).livre ?? 0),
     aporte_recomendado_total_por_mes: v(M.aporteSeguro()?.valor ?? 0),
     renda_fixa_mensal: v(M.rendaFixa(M.mesAtual)),
     pendentes: M.pendentes(S.mes < M.mesAtual
@@ -2275,7 +2379,7 @@ const acoes = {
     tipo: 'receita',
     pre: { desc: 'Salário', cat: 'Salário', repetir: 'mensal' },
   }),
-  'form': d => abrir(d.nome, { id: d.id }),
+  'form': d => abrir(d.nome, { id: d.id, cat: d.cat }),
   'fechar': fechar,
   'principal': d => d.id !== M.contaPrincipal?.id && salvar([
     {
