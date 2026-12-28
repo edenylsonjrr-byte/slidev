@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minhas finanças</title>
+<meta name="claude:search" content="Painel de controle financeiro pessoal em português. A pessoa registra contas, cartões, faturas, despesas, receitas, Pix, empréstimos e metas, acompanha o mês e a previsão de saldo, simula compras e conversa com um assistente. Tela limpa com faixa na cor do banco principal, modo claro e escuro, para celular e computador. Também: orçamento, budget tracker, finance dashboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<nav id="nav" aria-label="Abas"></nav>
+<main>
+  <header id="faixa"></header>
+  <div id="tela"><p class="vazio">Carregando seus dados…</p></div>
+</main>
+<button id="mais" class="fab" data-acao="lancar" aria-label="Novo lançamento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<dialog id="dlg"></dialog>
+<dialog id="perg"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
