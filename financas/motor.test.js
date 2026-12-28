@@ -677,3 +677,82 @@ it('exemplo: em qualquer dia há saldo positivo, pendência e fatura vencida pag
     })
   }
 })
+
+it('metas: o aporte define o prazo e o recomendado preserva contas, faturas e saldo', () => {
+  const serie = (id, tipo, valor, extra = {}) => ({
+    k: 'serie',
+    id,
+    tipo,
+    exc: {
+      '2026-06': {
+        baixa: { data: HOJE, conta: 'a', historica: true },
+      },
+    },
+    vers: [
+      {
+        de: '2026-06',
+        desc: id,
+        valor,
+        dia: 5,
+        freq: 'mensal',
+        mesAnual: '01',
+        cat: 'X',
+        conta: 'a',
+        cartao: null,
+        ...extra,
+      },
+    ],
+  })
+  const meta = {
+    k: 'meta',
+    id: 'm',
+    nome: 'Moto',
+    alvo: 500000,
+    guardado: 50000,
+    aporte: 40000,
+  }
+  const base = [
+    { ...A, inicial: 500000, desde: '2026-01-01' },
+    C,
+    meta,
+  ]
+  assert.equal(criarMotor(base, HOJE).aporteSeguro(), null)
+
+  const docs = [
+    ...base,
+    serie('salario', 'receita', 300000),
+    serie('aluguel', 'despesa', 100000),
+    serie('plano', 'despesa', 50000, { conta: null, cartao: 'c' }),
+  ]
+  const M = criarMotor(docs, HOJE)
+  assert.equal(M.metas[0].prazo, '2027-06') // faltam 4.500, 12 meses de 400
+  assert.equal(M.metaMensal(M.metas[0]), 40000)
+  const r = M.aporteSeguro()
+  assert.equal(r.renda - r.contas - r.faturas - r.avulsos, r.sobra)
+  assert.equal(r.faturas, 50000)
+  assert.equal(r.valor, 120000) // 80% de 1.500
+  assert.equal(r.aperto, null)
+
+  // sobra existe, mas o saldo começa quase zerado: quem manda é o saldo
+  const apertado = criarMotor(docs.map(d => (d.id === 'a'
+    ? { ...d, inicial: -100000 }
+    : d)), HOJE).aporteSeguro()
+  assert.equal(apertado.valor, 0)
+  assert.equal(apertado.aperto, '2026-06')
+  // contas acima da renda
+  assert.equal(criarMotor([
+    ...docs,
+    serie('extra', 'despesa', 200000),
+  ], HOJE).aporteSeguro().valor, 0)
+
+  const ok = itens => lerCopia(JSON.stringify({ itens }), HOJE)
+  ok(docs)
+  assert.throws(() => ok([
+    ...base.slice(0, 2),
+    { ...meta, aporte: 0 },
+  ]))
+  assert.throws(() => ok([
+    A,
+    { k: 'config', id: 'config', foto: 'https://exemplo.com/x.png' },
+  ]))
+})

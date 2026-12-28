@@ -1,4 +1,4 @@
-import { copia, demonstrar, emDemo, estaPronto, gravar, iniciar, lista, noClaude, novoId, pega } from './dados.js'
+import { copia, demonstrar, emDemo, estaPronto, gravar, gravarPerfil, iniciar, lista, noClaude, novoId, pega } from './dados.js'
 import { exemplo } from './exemplo.js'
 import { apagarSerie, baixado, centavos, comuns, criarMotor, dataNoMes, dataOk, difMes, documento, editarSerie, fimDoMes, inteiro, lerCopia, mesDe, mesFechado, obrig, semBaixa, somaMes } from './motor.js'
 
@@ -167,6 +167,7 @@ const ABAS = [
   ['receitas', 'Receitas'],
   ['emprestimos', 'Empréstimos'],
   ['mes', 'Meu mês'],
+  ['metas', 'Metas'],
   ['simular', 'Simular compra'],
   ['assistente', 'Assistente'],
 ]
@@ -345,6 +346,7 @@ function linha(e, { semOnde = false, semRepete = false } = {}) {
     : ''}${ico('editar')}</b><small>${det}</small>${selo(e)}</span></button><span class="dir"><span class="num ${receber ? 'bom' : ''}">${reais(e.valor)}</span>${acao}</span></li>`
 }
 const lista2 = (itens, op) => `<ul class="linhas">${itens.map(e => linha(e, op)).join('')}</ul>`
+const semRenda = uso => `<section class="cartao-b inicio"><h2>Quanto você ganha fixo por mês?</h2><p class="suave">${uso} suas receitas que se repetem todo mês. Cadastre o salário uma vez e ele também entra na previsão.</p><button class="bt cheio" data-acao="renda">Cadastrar renda fixa</button></section>`
 const semConta = () => `<section class="cartao-b inicio"><h2>Comece pela conta que você mais usa</h2><p class="suave">Ela vira a principal: dá a cor ao painel e já vem escolhida em todo lançamento.</p><button class="bt cheio" data-acao="form" data-nome="conta">Cadastrar conta</button><button class="bt claro" data-acao="demonstrar">Ver com dados de exemplo</button></section>`
 
 function especie(c) {
@@ -649,6 +651,22 @@ const telas = {
     }).join('')}${col(`<button class="bt" data-acao="form" data-nome="emprestimo">${ico('soma')}Novo empréstimo</button>`)}`
   },
 
+  metas() {
+    if (!M.contas.length)
+      return col(semConta())
+    const itens = M.metas.map((m) => {
+      const p = Math.min(100, Math.floor(m.guardado / m.alvo * 100))
+      return `<li><button class="item" data-acao="form" data-nome="meta" data-id="${esc(m.id)}"><svg class="anel" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/>${p
+        ? `<circle class="v" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${p} 200"/>`
+        : ''}</svg><span class="txt"><b>${esc(m.nome)}${ico('editar')}</b><small>${reais(m.guardado)} de ${reais(m.alvo)}</small><small>${m.guardado >= m.alvo
+        ? 'Alcançada'
+        : `${reais(M.metaMensal(m))} por mês, ${quandoFica(m)}`}</small></span><span class="num forte">${p}%</span></button></li>`
+    }).join('')
+    return col(sec('Suas metas', itens
+      ? `<ul class="linhas metas">${itens}</ul>`
+      : nada('Adicione a primeira, como a entrada da moto. O painel mostra quando ela fica pronta e quanto dá para guardar sem apertar.'), mais('Meta', 'data-acao="form" data-nome="meta"'))) + col(recomendado())
+  },
+
   simular() {
     const quando = S.mes > M.mesAtual
       ? `${S.mes}-01`
@@ -656,16 +674,8 @@ const telas = {
     const renda = M.rendaFixa(somaMes(M.mesAtual, 1)) || M.rendaFixa(M.mesAtual)
     if (!M.contas.length)
       return col(semConta())
-    const metas = sec('Suas metas', (M.metas.length
-      ? `<ul class="linhas metas">${M.metas.map((m) => {
-        const p = Math.min(100, Math.floor(m.guardado / m.alvo * 100))
-        return `<li><button class="item" data-acao="form" data-nome="meta" data-id="${esc(m.id)}"><svg class="anel" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${p} 200"/></svg><span class="txt"><b>${esc(m.nome)}</b><small>${m.guardado >= m.alvo
-          ? 'Alcançada'
-          : `Guardar ${reais(M.metaMensal(m))} por mês até ${mesCurto(m.prazo)}`}</small></span><span class="num forte">${p}%</span></button></li>`
-      }).join('')}</ul>`
-      : nada('Cadastre uma meta para saber quanto a compra tira dela.')), mais('Meta', 'data-acao="form" data-nome="meta"'))
     if (!renda)
-      return col(`<section class="cartao-b inicio"><h2>Quanto você ganha fixo por mês?</h2><p class="suave">A simulação usa suas receitas que se repetem todo mês. Cadastre o salário uma vez e ele também entra na previsão.</p><button class="bt cheio" data-acao="renda">Cadastrar renda fixa</button></section>`) + col(metas)
+      return col(semRenda('A simulação usa'))
     const s = S.sim || {}
     const op = [
       ...M.contas.filter(c => !c.arquivada).map(c => [`conta:${c.id}`, `À vista, ${c.nome}`]),
@@ -679,9 +689,9 @@ const telas = {
         ? ''
         : 'hidden'}>Parcelas<input name="parcelas" id="sim-parcelas" type="number" inputmode="numeric" min="1" max="48" value="${esc(s.parcelas || 1)}"></label></div>
       <p class="erro" hidden></p><button class="bt cheio">Posso comprar?</button></form>`
-    return col(sec('Posso comprar?', `<p class="suave">Sua renda fixa é ${R(renda)} por mês.</p>${form}`)) + col(s.pronta
-      ? resultado(s, quando)
-      : '', metas)
+    return col(sec('Posso comprar?', `<p class="suave">Sua renda fixa é ${R(renda)} por mês.</p>${form}`)) + (s.pronta
+      ? col(resultado(s, quando))
+      : '')
   },
 
   assistente() {
@@ -762,6 +772,44 @@ function telaLista(tipo) {
     ${grupos || nada(filtrado
       ? 'Nada com esse filtro neste mês.'
       : `Nenhuma ${tipo} em ${mesAno(S.mes)}. Toque em Nova para lançar.`)}`, mais('Nova', `data-acao="nova" data-tipo="${tipo}"`))}</div>`
+}
+
+function quandoFica(m) {
+  return difMes(M.mesAtual, m.prazo) > 240
+    ? 'leva mais de 20 anos'
+    : `pronta em ${mesCurto(m.prazo)}`
+}
+/** Quanto guardar por mês sem encostar no dinheiro das contas e das faturas. */
+function recomendado() {
+  const r = M.aporteSeguro()
+  if (!r)
+    return semRenda('O valor recomendado usa')
+  const abertas = M.metas.filter(m => m.guardado < m.alvo)
+  const plano = abertas.reduce((s, m) => s + M.metaMensal(m), 0)
+  const [cls, titulo, texto] = !r.valor
+    ? [
+        'ruim',
+        'Espere para guardar',
+        r.sobra <= 0
+          ? 'Suas contas e faturas já usam toda a renda fixa. Primeiro reduza gastos ou quite parcelas.'
+          : `O saldo fica no limite em ${mesAno(r.aperto)}. Guardar agora pode faltar para as contas.`,
+      ]
+    : !plano
+        ? ['bom', 'Dá para guardar', 'Este valor cabe depois de pagar contas, faturas e gastos do dia a dia.']
+        : plano <= r.valor
+          ? ['bom', 'Seu plano cabe', `Você planejou ${reais(plano)} por mês. Contas e faturas continuam cobertas.`]
+          : ['atencao', 'Seu plano aperta', `Você planejou ${reais(plano)} por mês, ${reais(plano - r.valor)} acima do recomendado.`]
+  const divide = r.valor && plano > r.valor && abertas.length > 1
+    ? `<h3 class="grupo">Como dividir entre as metas</h3><ul class="linhas curtas">${abertas.map(m => `<li><span class="txt">${esc(m.nome)}</span>${R(Math.floor(r.valor * M.metaMensal(m) / plano / 100) * 100)}</li>`).join('')}</ul>`
+    : ''
+  const linha = (nome, v) => `<li><span class="txt">${nome}</span>${R(v)}</li>`
+  return sec('Recomendado por mês', `<p class="grande ${cls}">${conta('aporte', r.valor)}</p><p>${texto}</p>${divide}
+    <h3 class="grupo">De onde vem esse valor</h3><ul class="linhas curtas">${linha('Renda fixa', r.renda)}${linha('Contas e empréstimos', 0 - r.contas)}${linha('Faturas do cartão', 0 - r.faturas)}${linha('Gastos do dia a dia', 0 - r.avulsos)}${linha(r.sobra < 0
+      ? 'Falta'
+      : 'Sobra', r.sobra)}</ul>
+    <p class="peq suave">Média dos próximos 6 meses, com o que já está lançado. ${r.aperto
+      ? `O recomendado é menor que a sobra para o saldo não ficar negativo em ${mesAno(r.aperto)}.`
+      : 'O recomendado usa até 80% da sobra e deixa o resto para imprevistos.'}</p>`, `<i class="selo ${cls}">${titulo}</i>`)
 }
 
 function resultado(s, quando) {
@@ -854,7 +902,7 @@ function moverPilula() {
 }
 function cabecalho() {
   const nome = M.config.nome || ''
-  $('#av').textContent = (nome || 'M')[0].toUpperCase()
+  avatar($('#av'))
   $('#quem').textContent = nome || 'Minhas finanças'
   $('#quando').textContent = `${nomeMes(S.mes)} de ${S.mes.slice(0, 4)}`
   $('#olho').setAttribute('aria-pressed', S.oculto)
@@ -1410,21 +1458,49 @@ const forms = {
       titulo: m ? 'Editar meta' : 'Nova meta',
       corpo: `${campo('Meta', inp('nome', m?.nome, 'maxlength="50" required placeholder="Ex.: reserva de emergência"'))}
         <div class="dupla">${campo('Quanto quer juntar', valorInp('alvo', m?.alvo, 'required'))}${campo('Já guardado', valorInp('guardado', m?.guardado))}</div>
-        ${campo('Até quando', inp('prazo', m?.prazo || somaMes(M.mesAtual, 12), 'type="month" required'))}`,
+        ${campo('Quanto vou guardar por mês', valorInp('aporte', m && M.metaMensal(M.metas.find(x => x.id === id)), 'required'))}
+        <p class="dica" id="f-dica" role="status"></p>`,
       botao: 'Salvar',
+      montar(f) {
+        const r = M.aporteSeguro()
+        const outras = M.metas.filter(x => x.id !== id).reduce((s, x) => s + M.metaMensal(x), 0)
+        const livre = r && Math.max(0, r.valor - outras)
+        const ler = n => centavosOu0(f.elements[n].value)
+        const ver = () => {
+          const [falta, aporte] = [
+            ler('alvo') - ler('guardado'),
+            ler('aporte'),
+          ]
+          const fim = falta > 0 && aporte && `Fica ${quandoFica({
+            prazo: somaMes(M.mesAtual, Math.ceil(falta / aporte)),
+          })}.`
+          const rec = !r
+            ? 'Cadastre sua renda fixa para ver o valor recomendado.'
+            : !livre
+                ? outras && r.valor
+                  ? `Suas outras metas já usam os ${reais(r.valor)} recomendados por mês.`
+                  : 'Pelas contas e faturas dos próximos meses, o recomendado é esperar para guardar.'
+                : aporte > livre
+                  ? `Passa do recomendado para esta meta, que é ${reais(livre)} por mês. Pode faltar para contas e faturas.`
+                  : `Recomendado para esta meta: até ${reais(livre)} por mês, sem mexer em contas e faturas.`
+          f.querySelector('#f-dica').textContent = [fim, rec].filter(Boolean).join(' ')
+        }
+        f.addEventListener('input', ver)
+        ver()
+      },
       async salvar(v) {
-        if (!/^20\d\d-(?:0[1-9]|1[0-2])$/.test(v.prazo) || (v.prazo <= M.mesAtual && v.prazo !== m?.prazo))
-          throw new Error('Escolha um mês futuro, no formato ano-mês.')
+        const alvo = centavos(v.alvo)
+        const guardado = centavosOu0(v.guardado, true)
         await salvar([
           {
             k: 'meta',
             id: id || novoId(),
             nome: obrig(v.nome, 'Dê um nome à meta.'),
-            alvo: centavos(v.alvo),
-            guardado: v.guardado.trim()
-              ? centavos(v.guardado, { zero: true })
-              : 0,
-            prazo: v.prazo,
+            alvo,
+            guardado,
+            aporte: guardado >= alvo
+              ? centavosOu0(v.aporte)
+              : centavos(v.aporte),
           },
         ], [], 'Meta salva')
       },
@@ -1496,62 +1572,129 @@ const forms = {
   ajustes() {
     return {
       titulo: 'Ajustes',
-      corpo: `${campo('Seu nome', inp('nome', M.config.nome, 'maxlength="30" autocomplete="given-name"'))}${campo('Aparência', '')}${seg('modo', [
-        ['auto', 'Automático'],
-        ['claro', 'Claro'],
-        ['escuro', 'Escuro'],
-      ], guardado('modo') || 'auto')}
+      corpo: `<div class="foto"><span class="av"></span><div class="acoes"><button type="button" class="bt pq claro" data-acao="escolher-foto">${M.config.foto ? 'Trocar foto' : 'Colocar foto'}</button>${M.config.foto ? '<button type="button" class="bt pq perigo" data-acao="remover-foto">Remover</button>' : ''}</div><input type="file" id="foto" accept="image/jpeg,image/png,image/webp" aria-label="Foto de perfil" hidden></div>${emDemo()
+        ? '<p class="peq suave">Seu nome e sua foto ficam salvos mesmo na demonstração.</p>'
+        : ''}
+        ${campo('Seu nome', inp('nome', M.config.nome, 'maxlength="30" autocomplete="given-name"'))}${campo('Aparência', '')}${seg('modo', [
+          ['auto', 'Automático'],
+          ['claro', 'Claro'],
+          ['escuro', 'Escuro'],
+        ], guardado('modo') || 'auto')}
         <p class="peq suave">A cor do painel segue a conta com estrela, na aba Contas.</p>
         ${emDemo()
           ? ''
           : `<h3>Cópia de segurança</h3><p class="peq suave">${noClaude ? 'Seus dados ficam na sua conta do Claude e aparecem no iPhone e no PC.' : 'Seus dados ficam só neste aparelho. Baixe uma cópia de vez em quando.'}</p>
         <div class="acoes"><button type="button" class="bt" data-acao="exportar">Baixar cópia</button><button type="button" class="bt" data-acao="importar">Restaurar cópia</button></div><input type="file" id="arq" accept=".json,application/json" hidden><button type="button" class="bt claro" data-acao="demonstrar">Ver com dados de exemplo</button>`}`,
-      montar: f => f.addEventListener('change', async (e) => {
-        if (e.target.name === 'nome') {
-          await salvar([
-            {
-              ...M.config,
-              k: 'config',
-              id: 'config',
+      montar(f) {
+        avatar(f.querySelector('.av'))
+        f.addEventListener('change', async (e) => {
+          if (e.target.name === 'nome') {
+            await salvarPerfil(f, {
               nome: e.target.value.trim(),
-            },
-          ], [], 'Nome salvo').catch(x => erroForm(f, x.message))
-        }
-        if (e.target.name === 'modo') {
-          modo(e.target.value === 'auto'
-            ? ''
-            : e.target.value)
-        }
-        if (e.target.id === 'arq' && e.target.files[0]) {
-          const botao = f.querySelector('[data-acao=importar]')
-          try {
-            const itens = lerCopia(await e.target.files[0].text(), M.hoje)
-            if (!await perguntar('Trocar tudo pela cópia?', `A cópia tem ${plural(itens.length, 'item', 'itens')}. O que está no painel agora será substituído.`, [
-              ['s', 'Substituir', 'perigo'],
-            ])) {
-              return
+            }, 'Nome salvo')
+          }
+          if (e.target.id === 'foto' && e.target.files[0]) {
+            try {
+              await salvarPerfil(f, { foto: await encolher(e.target.files[0]) }, 'Foto salva')
             }
-            botao.disabled = true
-            botao.textContent = 'Restaurando, não feche…'
-            const ids = new Set(itens.map(i => i.id))
-            await salvar(itens, lista().map(d => d.id).filter(i => !ids.has(i)), 'Cópia restaurada')
-            fechar()
+            catch (x) { erroForm(f, x.message) }
+            finally { e.target.value = '' }
           }
-          catch (x) {
-            erroForm(f, x.message)
+          if (e.target.name === 'modo') {
+            modo(e.target.value === 'auto'
+              ? ''
+              : e.target.value)
           }
-          finally {
-            e.target.value = ''
-            botao.disabled = false
-            botao.textContent = 'Restaurar cópia'
+          if (e.target.id === 'arq' && e.target.files[0]) {
+            const botao = f.querySelector('[data-acao=importar]')
+            try {
+              const itens = lerCopia(await e.target.files[0].text(), M.hoje)
+              if (!await perguntar('Trocar tudo pela cópia?', `A cópia tem ${plural(itens.length, 'item', 'itens')}. O que está no painel agora será substituído.`, [
+                ['s', 'Substituir', 'perigo'],
+              ])) {
+                return
+              }
+              botao.disabled = true
+              botao.textContent = 'Restaurando, não feche…'
+              const ids = new Set(itens.map(i => i.id))
+              await salvar(itens, lista().map(d => d.id).filter(i => !ids.has(i)), 'Cópia restaurada')
+              fechar()
+            }
+            catch (x) {
+              erroForm(f, x.message)
+            }
+            finally {
+              e.target.value = ''
+              botao.disabled = false
+              botao.textContent = 'Restaurar cópia'
+            }
           }
-        }
-      }),
+        })
+      },
     }
   },
 
 }
 
+/** Campo vazio vale zero. Texto inválido também, a não ser com `exigir`. */
+function centavosOu0(t, exigir) {
+  if (!t.trim())
+    return 0
+  try {
+    return centavos(t, { zero: true })
+  }
+  catch (e) {
+    if (exigir)
+      throw e
+    return 0
+  }
+}
+/** Recorta no centro e encolhe para 256 px: uma foto do celular vira poucos KB. */
+async function encolher(arquivo) {
+  let img
+  try {
+    img = await createImageBitmap(arquivo)
+  }
+  catch { throw new Error('Não consegui abrir essa imagem. Use uma foto JPG ou PNG.') }
+  const lado = Math.min(img.width, img.height)
+  const tela = document.createElement('canvas')
+  tela.width = tela.height = 256
+  const p = tela.getContext('2d')
+  p.fillStyle = '#fff'
+  p.fillRect(0, 0, 256, 256)
+  p.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 256, 256)
+  return tela.toDataURL('image/jpeg', 0.82)
+}
+/** Foto da pessoa ou, sem ela, a inicial do nome. */
+function avatar(el) {
+  const { foto, nome } = M.config
+  if (!foto) {
+    el.textContent = (nome || 'M')[0].toUpperCase()
+    return
+  }
+  if (el.firstElementChild?.src === foto)
+    return
+  const img = new Image()
+  img.alt = ''
+  img.src = foto
+  el.replaceChildren(img)
+}
+
+async function salvarPerfil(f, novo, texto) {
+  try {
+    await gravarPerfil(novo)
+  }
+  catch (x) { return erroForm(f, x.message) }
+  avisar(texto)
+  // No banco do Claude o aviso de mudança chega logo depois; aqui a tela já mostra o resultado.
+  M.config = {
+    ...M.config,
+    ...novo,
+  }
+  cabecalho()
+  if ('foto' in novo && S.form?.nome === 'ajustes')
+    abrir('ajustes')
+}
 function erroForm(f, t) {
   const e = f.querySelector('.erro')
   e.textContent = t
@@ -1833,8 +1976,10 @@ function retrato() {
       nome: m.nome,
       alvo: v(m.alvo),
       guardado: v(m.guardado),
+      aporte_por_mes: v(M.metaMensal(m)),
       prazo: m.prazo,
     })),
+    aporte_recomendado_total_por_mes: v(M.aporteSeguro()?.valor ?? 0),
     renda_fixa_mensal: v(M.rendaFixa(M.mesAtual)),
     pendentes: M.pendentes(S.mes < M.mesAtual
       ? M.mesAtual
@@ -2080,6 +2225,8 @@ const acoes = {
       fechar()
     ir(d.aba)
   },
+  'escolher-foto': () => $('#foto').click(),
+  'remover-foto': (d, b) => salvarPerfil(b.form, { foto: null }, 'Foto removida'),
   'tema': (d, b) => {
     const r = b.getBoundingClientRect()
     document.documentElement.style.setProperty('--ox', `${r.x + r.width / 2}px`)
@@ -2409,7 +2556,7 @@ function comecar(d) {
     S.erro = erro || ''
     sujo = true
     // Painel ainda vazio abre em demonstração, até a pessoa escolher começar com os dados dela.
-    if (estaPronto() && !emDemo() && !lista().length && !guardado('comecou')) {
+    if (estaPronto() && !emDemo() && !lista().some(x => x.k !== 'config') && !guardado('comecou')) {
       demonstrar(exemplo(hojeLocal()))
       encenar()
     }

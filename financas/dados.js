@@ -18,9 +18,16 @@ export function lista() {
 export const pega = id => (demo || docs).get(id)
 export const estaPronto = () => pronto || !!demo
 export const emDemo = () => !!demo
+const perfil = () => Object.fromEntries(Object.entries(docs.get('config') || {}).filter(([k, v]) => ['nome', 'foto'].includes(k) && v))
 /** Troca os dados da tela por exemplos em memória; null volta aos reais. */
 export function demonstrar(itens) {
   demo = itens && new Map(itens.map(d => [d.id, d]))
+  if (demo) {
+    demo.set('config', {
+      ...demo.get('config'),
+      ...perfil(),
+    })
+  }
   avisar({})
 }
 export const novoId = () => crypto.randomUUID()
@@ -108,6 +115,30 @@ export async function gravar(novos, apagar = []) {
     avisar({})
     return desfazer(antes)
   }
+  await persistir(limpos, apagar)
+  return desfazer(antes)
+}
+/** Nome e foto são da pessoa: ficam salvos de verdade mesmo durante a demonstração. */
+export async function gravarPerfil(novo) {
+  if (!pronto)
+    throw new Error('Seus dados ainda não abriram. Espere um instante e tente de novo.')
+  await persistir([
+    {
+      ...docs.get('config'),
+      ...novo,
+      k: 'config',
+      id: 'config',
+    },
+  ], [])
+  if (demo) {
+    demo = new Map(demo).set('config', {
+      ...demo.get('config'),
+      ...novo,
+    })
+    avisar({})
+  }
+}
+async function persistir(limpos, apagar) {
   try {
     if (db) {
       await emGrupos(limpos, d => db.doc(`${COL}/${d.id}`).set(d))
@@ -127,11 +158,10 @@ export async function gravar(novos, apagar = []) {
   catch (e) {
     throw new Error(e?.code === 'quota_exceeded'
       ? 'O espaço de dados acabou.'
-      : ids.length > 1
+      : limpos.length + apagar.length > 1
         ? 'Só uma parte foi salva. Confira a internet e repita para completar.'
         : 'Não consegui salvar. Confira a internet e tente de novo.')
   }
-  return desfazer(antes)
 }
 /** O desfazer da demonstração não pode cair nos dados reais, nem o contrário. */
 function desfazer(antes) {

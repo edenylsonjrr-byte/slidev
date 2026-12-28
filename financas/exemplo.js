@@ -191,10 +191,10 @@ export function exemplo(hoje) {
     {
       k: 'meta',
       id: 'meta1',
-      nome: 'Viagem para a praia',
-      alvo: 480000,
+      nome: 'Entrada da moto',
+      alvo: 500000,
       guardado: 192000,
-      prazo: mes(8),
+      aporte: 36000,
     },
     {
       k: 'meta',
@@ -202,7 +202,7 @@ export function exemplo(hoje) {
       nome: 'Reserva de emergência',
       alvo: 900000,
       guardado: 255000,
-      prazo: mes(18),
+      aporte: 30000,
     },
   )
 

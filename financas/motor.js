@@ -39,7 +39,15 @@ export function criarMotor(docs, hoje) {
   const emprestimos = por('emprestimo')
   const pagamentos = por('pagfat')
   const transfs = por('transf')
-  const metas = por('meta')
+  // Com aporte definido, o prazo é consequência dele. Metas antigas só têm prazo.
+  const metas = por('meta').map(x => (x.aporte == null
+    ? x
+    : {
+        ...x,
+        prazo: somaMes(mesDe(hoje), x.aporte
+          ? Math.ceil(Math.max(0, x.alvo - x.guardado) / x.aporte)
+          : 0),
+      }))
   const config = docs.find(d => d.k === 'config') || {}
   const mesAtual = mesDe(hoje)
   const contaPrincipal = contas.find(c => c.id === config.principal && !c.arquivada) || contas.find(c => !c.arquivada)
@@ -413,6 +421,8 @@ export function criarMotor(docs, hoje) {
   })
   const metaMensal = (m, mes = mesAtual) => {
     const falta = Math.max(0, m.alvo - m.guardado)
+    if (m.aporte != null)
+      return Math.min(falta, m.aporte)
     return Math.ceil(falta / Math.max(1, difMes(mes, m.prazo)))
   }
   const avulsa = d => !d.recorrente && d.ref.k === 'mov' && !d.parcela
@@ -422,6 +432,55 @@ export function criarMotor(docs, hoje) {
     return v.length
       ? Math.round(soma(v, t => soma(t.despesas.filter(avulsa))) / v.length)
       : 0
+  }
+
+  /**
+   * Quanto dá para guardar por mês sem mexer em contas, faturas e gastos do dia a dia.
+   * Olha os próximos 6 meses: guarda no máximo 80% da sobra média e nunca deixa o saldo negativo.
+   */
+  function aporteSeguro() {
+    const meses6 = [1, 2, 3, 4, 5, 6].map(n => somaMes(mesAtual, n))
+    const media = mediaVariavel()
+    const falta = t => Math.max(0, media - soma(t.despesas.filter(avulsa)))
+    const linhas = meses6.map((mes) => {
+      const t = totais(mes)
+      return {
+        mes,
+        renda: rendaFixa(mes),
+        faturas: t.cartao,
+        contas: t.despesa - t.cartao,
+        avulsos: falta(t),
+      }
+    })
+    if (!linhas.some(l => l.renda))
+      return null
+    const porMes = k => Math.round(soma(linhas, l => l[k]) / linhas.length)
+    const r = {
+      renda: porMes('renda'),
+      contas: porMes('contas'),
+      faturas: porMes('faturas'),
+      avulsos: porMes('avulsos'),
+    }
+    r.sobra = r.renda - r.contas - r.faturas - r.avulsos
+    let caixa = previsao(mesAtual) - falta(totais(mesAtual))
+    let teto = caixa < 0
+      ? 0
+      : Infinity
+    let aperto = mesAtual
+    linhas.forEach((l, i) => {
+      caixa += l.renda - l.contas - l.faturas - l.avulsos
+      if (caixa / (i + 1) < teto) {
+        teto = caixa / (i + 1)
+        aperto = l.mes
+      }
+    })
+    const seguro = r.sobra * 0.8
+    r.aperto = teto < seguro
+      ? aperto
+      : null
+    // Arredonda para baixo, de dez em dez reais.
+    r.valor = Math.max(0, Math.floor(Math.min(seguro, teto) / 1000) * 1000)
+    return r
   }
 
   /**
@@ -572,6 +631,7 @@ export function criarMotor(docs, hoje) {
     totais,
     rendaFixa,
     metaMensal,
+    aporteSeguro,
     simular,
   }
 }
@@ -966,8 +1026,10 @@ const FORMATO = {
     && Object.entries(d.pagas || {}).every(([i, b]) => i < d.n && dOk(b.data) && (b.valor == null || int(b.valor))),
   pagfat: d => int(d.valor) && dOk(d.data) && mesOk(d.mes),
   transf: d => int(d.valor) && dOk(d.data),
-  meta: d => int(d.alvo) && int(d.guardado) && mesOk(d.prazo),
-  config: () => true,
+  meta: d => int(d.alvo) && int(d.guardado) && (d.aporte == null
+    ? mesOk(d.prazo)
+    : int(d.aporte) && (d.aporte > 0 || (d.aporte === 0 && d.guardado >= d.alvo))),
+  config: d => d.foto == null || /^data:image\/jpeg;base64,[\w+/=]+$/.test(d.foto),
 }
 /** Lê a cópia e só devolve os itens se o painel conseguir fazer as contas com eles. */
 export function lerCopia(texto, hoje) {
