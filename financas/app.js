@@ -1,5 +1,5 @@
-import { copia, estaPronto, gravar, iniciar, lerCopia, lista, noClaude, novoId, pega } from './dados.js'
-import { apagarSerie, criarMotor, dataNoMes, difMes, editarSerie, fimDoMes, mesDe, mesFechado, somaMes } from './motor.js'
+import { copia, estaPronto, gravar, iniciar, lista, noClaude, novoId, pega } from './dados.js'
+import { apagarSerie, baixado, centavos, comuns, criarMotor, dataNoMes, dataOk, difMes, documento, editarSerie, fimDoMes, inteiro, lerCopia, mesDe, mesFechado, obrig, semBaixa, somaMes } from './motor.js'
 
 // ---------- utilidades ----------
 const $ = s => document.querySelector(s)
@@ -45,34 +45,6 @@ function editavel(c) {
   return c == null
     ? ''
     : (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, useGrouping: false })
-}
-function centavos(t, { zero = false, negativo = false } = {}) {
-  let s = String(t ?? '').replace(/[R$\s]/g, '')
-  if (s.includes(','))
-    s = s.replace(/\./g, '').replace(',', '.')
-  else if (!/^-?\d+\.\d{1,2}$/.test(s))
-    s = s.replace(/\./g, '')
-  const v = Math.round(Number(s) * 100)
-  if (!s || !/^-?\d+(?:\.\d+)?$/.test(s) || (!zero && v === 0) || (!negativo && v < 0) || Math.abs(v) > 1e12)
-    throw new Error('Digite um valor válido, como 1.234,56.')
-  return v
-}
-function dataOk(d) {
-  if (!/^20\d\d-\d\d-\d\d$/.test(d || '') || dataNoMes(mesDe(d), Number(d.slice(8))) !== d || Number(d.slice(5, 7)) > 12)
-    throw new Error('Confira a data.')
-  return d
-}
-function inteiro(t, min, max, nome) {
-  const n = Number(t)
-  if (!Number.isInteger(n) || n < min || n > max)
-    throw new Error(`${nome}: use um número de ${min} a ${max}.`)
-  return n
-}
-function obrig(t, msg) {
-  const s = String(t ?? '').trim()
-  if (!s)
-    throw new Error(msg)
-  return s.slice(0, 120)
 }
 function plural(n, um, varios) {
   return `${n} ${n === 1
@@ -540,13 +512,14 @@ const telas = {
     return `<div class="larga">${novo}</div>${M.emprestimos.map((e) => {
       const ps = Array.from({ length: e.n }, (_, i) => M.parcelaEmprestimo(e, i))
       const abertas = ps.filter(p => !p.baixa)
+      const custo = ps.reduce((t, p) => t + p.valor, 0)
       const doMes = ps.find(p => mesDe(p.data) === S.mes)
       return sec(esc(e.nome), `<p>${abertas.length
         ? `Faltam ${R(abertas.length * e.parcela)}`
         : '<b class="bom">Quitado</b>'} <span class="suave">· sai de ${esc(M.conta(e.conta)?.nome || M.contaPrincipal?.nome)}</span></p>
         <div class="termo" role="img" aria-label="${e.n - abertas.length} de ${e.n} parcelas pagas"><i style="width:${(e.n - abertas.length) / e.n * 100}%"></i></div>
-        <p class="suave peq">${e.n - abertas.length} de ${e.n} parcelas pagas${e.parcela * e.n > e.valor
-          ? ` · juros no total: ${reais(e.parcela * e.n - e.valor)}`
+        <p class="suave peq">${e.n - abertas.length} de ${e.n} parcelas pagas${custo > e.valor
+          ? ` · juros no total: ${reais(custo - e.valor)}`
           : ''}</p>
         <h3 style="margin-top:14px">Parcela de ${mesAno(S.mes)}</h3>${doMes
           ? `<ul class="linhas">${linha(doMes)}</ul>`
@@ -923,7 +896,7 @@ const forms = {
         <div data-se="lanc" class="dupla">${campo('Categoria', '<select name="cat" id="f-cat"></select>')}${campo('Subcategoria', `${inp('sub', p.sub, 'list="subs" maxlength="40" autocomplete="off"')}<datalist id="subs"></datalist>`)}</div>
         <div data-se="nova-cat">${campo('Nome da nova categoria', inp('novaCat', '', 'maxlength="40"'))}</div>
         <div data-se="parcelas">${campo('Parcelas', inp('parcelas', p.parcelas, 'type="number" inputmode="numeric" min="1" max="48"'))}</div>
-        <label data-se="quitar" class="marca"><input type="checkbox" name="quitar" id="f-quitar" ${p.quitar ? 'checked' : ''}>As faturas que já venceram estão pagas</label>
+        <label data-se="quitar" class="marca"><input type="checkbox" name="quitar" id="f-quitar" ${p.quitar ? 'checked' : ''}><span></span></label>
         <div data-se="pix" class="pilha"><label class="marca"><input type="checkbox" name="pix" id="f-pix" ${p.pix ? 'checked' : ''}>Foi por Pix</label></div>
         <div data-se="dest">${campo(p.tipo === 'receita'
           ? 'Quem enviou'
@@ -943,30 +916,10 @@ const forms = {
           const v = Object.fromEntries(new FormData(f))
           const transf = v.tipo === 'transf'
           const cartao = !transf && v.onde.startsWith('cartao') && M.cartao(v.onde.slice(7))
-          const novaSerie = !ref && v.repetir !== 'nao'
+          const novaSerie = !transf && !ref && v.repetir !== 'nao'
           const primeira = cartao && /^20\d\d-\d\d-\d\d$/.test(v.data)
             ? M.mesFatura(cartao, v.data)
             : null
-          const venceu = primeira && M.datasFatura(cartao, primeira).vence < M.hoje
-          const se = {
-            'lanc': !transf,
-            transf,
-            'nova-cat': !transf && v.cat === '+',
-            'parcelas': cartao && v.tipo === 'despesa' && !serie && !novaSerie,
-            'quitar': venceu && v.tipo === 'despesa' && !serie && !novaSerie,
-            'pix': !transf && !cartao,
-            'dest': !transf && !cartao && !!v.pix,
-            'repetir': !transf && (!ref || serie),
-            'situacao': !transf && !cartao && !serie,
-          }
-          f.querySelectorAll('[data-se]').forEach(e => (e.hidden = !se[e.dataset.se]))
-          const info = f.querySelector('#f-fatura')
-          info.hidden = !primeira
-          if (primeira) {
-            info.textContent = v.tipo === 'receita'
-              ? `Estorno: abate da fatura de ${mesAno(primeira)}, não entra na conta.`
-              : `Entra na fatura de ${mesAno(primeira)}, que vence em ${dia(M.datasFatura(cartao, primeira).vence)}.`
-          }
           const sit = f.querySelector('#f-situacao')
           sit.options[0].text = v.tipo === 'receita'
             ? 'Já entrou na conta'
@@ -981,6 +934,35 @@ const forms = {
               : c && v.data < c.desde
                 ? 'historica'
                 : 'paga'
+          }
+          const venceu = primeira && M.datasFatura(cartao, primeira).vence < M.hoje
+          const seguinte = novaSerie && !cartao && sit.value !== 'pendente' && /^20\d\d-\d\d-\d\d$/.test(v.data)
+            && dataNoMes(somaMes(mesDe(v.data), v.repetir === 'anual'
+              ? 12
+              : 1), Number(v.data.slice(8)))
+          f.querySelector('[data-se=quitar] span').textContent = cartao
+            ? 'As faturas que já venceram estão pagas'
+            : v.tipo === 'receita'
+              ? 'Os meses seguintes até hoje já foram recebidos'
+              : 'Os meses seguintes até hoje já foram pagos'
+          const se = {
+            'lanc': !transf,
+            transf,
+            'nova-cat': !transf && v.cat === '+',
+            'parcelas': cartao && v.tipo === 'despesa' && !serie && !novaSerie,
+            'quitar': (venceu && v.tipo === 'despesa' && !serie) || (seguinte && seguinte < M.hoje),
+            'pix': !transf && !cartao,
+            'dest': !transf && !cartao && !!v.pix,
+            'repetir': !transf && (!ref || serie),
+            'situacao': !transf && !cartao && !serie,
+          }
+          f.querySelectorAll('[data-se]').forEach(e => (e.hidden = !se[e.dataset.se]))
+          const info = f.querySelector('#f-fatura')
+          info.hidden = !primeira
+          if (primeira) {
+            info.textContent = v.tipo === 'receita'
+              ? `Estorno: abate da fatura de ${mesAno(primeira)}, não entra na conta.`
+              : `Entra na fatura de ${mesAno(primeira)}, que vence em ${dia(M.datasFatura(cartao, primeira).vence)}.`
           }
         }
         const subs = t => (f.querySelector('#subs').innerHTML = subsDe(t, f.elements.cat.value).map(s => `<option value="${esc(s)}">`).join(''))
@@ -1017,7 +999,7 @@ const forms = {
       async salvar(v) {
         if (serie)
           return salvarSerie(serie, ref.mes, oc, v)
-        const d = documento(v, antigo)
+        const d = documento(M, v, antigo)
         await salvar([d], [], prop
           ? 'Lançado'
           : antigo
@@ -1216,6 +1198,7 @@ const forms = {
               data: dataNoMes(somaMes(mesDe(d.primeira), i), Number(d.primeira.slice(8))),
               conta: v.conta,
               historica: true,
+              valor: d.parcela,
             }
           }
         }
@@ -1310,7 +1293,7 @@ const forms = {
       corpo: `<label class="campo valor">Valor${valorInp('valor', t.valor, 'required')}</label><div class="dupla">${campo('Sai de', `<select name="de" id="f-de">${opcoes(contasAtivas(t.de), t.de)}</select>`)}${campo('Entra em', `<select name="para" id="f-para">${opcoes(contasAtivas(t.para), t.para)}</select>`)}</div>${campo('Data', inp('data', t.data, 'type="date" required'))}`,
       botao: 'Salvar',
       salvar: v => salvar([
-        documento({ ...v, tipo: 'transf' }, t),
+        documento(M, { ...v, tipo: 'transf' }, t),
       ], [], 'Alteração salva'),
       apagar: () => salvar([], [t.id], 'Transferência apagada'),
     }
@@ -1334,21 +1317,27 @@ const forms = {
             : e.target.value)
         }
         if (e.target.id === 'arq' && e.target.files[0]) {
+          const botao = f.querySelector('[data-acao=importar]')
           try {
-            const itens = lerCopia(await e.target.files[0].text())
+            const itens = lerCopia(await e.target.files[0].text(), M.hoje)
             if (!await perguntar('Trocar tudo pela cópia?', `A cópia tem ${plural(itens.length, 'item', 'itens')}. O que está no painel agora será substituído.`, [
               ['s', 'Substituir', 'perigo'],
             ])) {
               return
             }
+            botao.disabled = true
+            botao.textContent = 'Restaurando, não feche…'
             const ids = new Set(itens.map(i => i.id))
             await salvar(itens, lista().map(d => d.id).filter(i => !ids.has(i)), 'Cópia restaurada')
             fechar()
           }
           catch (x) {
-            erroForm(f, x instanceof SyntaxError
-              ? 'Este arquivo não é uma cópia do painel.'
-              : x.message)
+            erroForm(f, x.message)
+          }
+          finally {
+            e.target.value = ''
+            botao.disabled = false
+            botao.textContent = 'Restaurar cópia'
           }
         }
       }),
@@ -1430,114 +1419,6 @@ function fechar() {
 }
 
 // ---------- gravação das regras ----------
-/** Valida e monta o documento de um lançamento. Usado pelo formulário e pelo assistente. */
-function documento(v, antigo) {
-  const valor = Number.isInteger(v.centavos)
-    ? v.centavos
-    : centavos(v.valor)
-  const data = dataOk(v.data)
-  if (v.tipo === 'transf') {
-    if (!M.conta(v.de) || !M.conta(v.para) || v.de === v.para)
-      throw new Error('Escolha duas contas diferentes.')
-    return {
-      k: 'transf',
-      id: antigo?.id || novoId(),
-      de: v.de,
-      para: v.para,
-      valor,
-      data,
-    }
-  }
-  const { onde, ...c } = comuns(v)
-  if (v.repetir && v.repetir !== 'nao') {
-    return {
-      k: 'serie',
-      id: novoId(),
-      tipo: v.tipo,
-      exc: v.situacao && v.situacao !== 'pendente' && !c.cartao
-        ? {
-            [mesDe(data)]: {
-              baixa: baixaDe(v, data, c.conta),
-            },
-          }
-        : {},
-      vers: [
-        {
-          ...c,
-          valor,
-          de: mesDe(data),
-          dia: Number(data.slice(8)),
-          freq: v.repetir,
-          mesAnual: data.slice(5, 7),
-        },
-      ],
-    }
-  }
-  const d = {
-    k: 'mov',
-    id: antigo?.id || novoId(),
-    tipo: v.tipo,
-    ...c,
-    valor,
-    data,
-    parcelas: 1,
-    baixa: null,
-  }
-  if (c.cartao) {
-    if (v.tipo === 'despesa')
-      d.parcelas = inteiro(v.parcelas || 1, 1, 48, 'Parcelas')
-    if (v.quitar && v.tipo === 'despesa') {
-      const car = M.cartao(c.cartao)
-      let q = null
-      const ini = M.mesFatura(car, data)
-      for (let i = 0; i < d.parcelas; i++) {
-        const m = somaMes(ini, i)
-        if (M.datasFatura(car, m).vence < M.hoje)
-          q = m
-      }
-      if (q)
-        d.quit = antigo?.quit || q
-    }
-  }
-  else if (v.situacao !== 'pendente') {
-    const mesmaData = antigo?.baixa && antigo.baixa.data !== antigo.data
-    d.baixa = baixaDe(v, mesmaData ? antigo.baixa.data : data, c.conta)
-  }
-  return d
-}
-function baixaDe(v, data, conta) {
-  if (data > M.hoje)
-    throw new Error('Data futura ainda não pode estar paga. Marque como pendente.')
-  return { data, conta, historica: v.situacao === 'historica' }
-}
-function comuns(v) {
-  const [tipo, id] = String(v.onde || '').split(':')
-  if (!(tipo === 'conta'
-    ? M.conta(id)
-    : tipo === 'cartao' && M.cartao(id))) {
-    throw new Error('Escolha uma conta ou um cartão.')
-  }
-  const cat = v.cat === '+'
-    ? obrig(v.novaCat, 'Dê um nome à nova categoria.')
-    : obrig(v.cat, 'Escolha uma categoria.')
-  const sub = (v.sub || '').trim().slice(0, 40)
-  const pix = tipo === 'conta' && !!v.pix
-  return {
-    desc: (v.desc || '').trim().slice(0, 80) || sub || cat,
-    cat,
-    sub,
-    conta: tipo === 'conta'
-      ? id
-      : null,
-    cartao: tipo === 'cartao'
-      ? id
-      : null,
-    pix,
-    dest: pix
-      ? (v.dest || '').trim().slice(0, 60)
-      : '',
-  }
-}
 function textoLancado(d) {
   if (d.k === 'transf')
     return 'Transferência lançada'
@@ -1563,9 +1444,8 @@ async function salvarSerie(serie, mes, oc, v) {
   const data = dataOk(v.data)
   if (mesDe(data) !== mes)
     throw new Error(`Escolha uma data dentro de ${mesAno(mes)}.`)
-  const c = comuns(v)
   const novo = {
-    ...c,
+    ...comuns(M, v),
     valor: centavos(v.valor),
     dia: Number(data.slice(8)),
     freq: v.repetir,
@@ -1577,14 +1457,9 @@ async function salvarSerie(serie, mes, oc, v) {
     : await alcance('Alterar')
   if (!quem)
     return false
-  const s = editarSerie(serie, mes, novo, quem, M.hoje)
-  const b = s.exc[mes]?.baixa
-  if (b) {
-    if (c.cartao)
-      s.exc[mes].baixa = null
-    else s.exc[mes].baixa = { ...b, conta: c.conta }
-  }
-  await salvar([s], [], 'Recorrência atualizada')
+  await salvar([
+    editarSerie(serie, mes, novo, quem, M.hoje),
+  ], [], 'Recorrência atualizada')
 }
 async function apagarRef(ref) {
   if (ref.k !== 'serie')
@@ -1620,93 +1495,10 @@ function evento(ref) {
   return { tipo: 'despesa', desc: `Fatura ${M.cartao(ref.id).nome}, ${mesAno(ref.mes)}`, valor: f.falta }
 }
 async function darBaixa(ref, e, v) {
-  const data = dataOk(v.data)
-  if (data > M.hoje)
-    throw new Error('A data da baixa não pode ser futura.')
+  const novo = baixado(M, ref, pega(ref.id), v)
   const historica = v.meio === 'historica'
-  const pix = v.meio === 'pix'
-  const conta = v.conta || M.contaPrincipal?.id
-  const b = { data, conta, historica }
-  const doc = pega(ref.id)
-  const troca = pix
-    ? {
-        pix,
-        dest: (v.dest || '').trim(),
-      }
-    : { pix: false, dest: '' }
-  let novo
-  if (ref.k === 'fatura') {
-    const valor = centavos(v.valor)
-    novo = {
-      k: 'pagfat',
-      id: novoId(),
-      cartao: ref.id,
-      mes: ref.mes,
-      valor,
-      data,
-      conta,
-      historica,
-      pix,
-    }
-  }
-  else if (ref.k === 'emprestimo') {
-    novo = {
-      ...doc,
-      pagas: { ...doc.pagas, [ref.i]: b },
-    }
-  }
-  else if (v.meio === 'cartao') {
-    const c = {
-      cartao: v.cartao,
-      conta: null,
-      data,
-      baixa: null,
-      pix: false,
-      dest: '',
-    }
-    novo = ref.k === 'mov'
-      ? {
-          ...doc,
-          ...c,
-        }
-      : {
-          ...doc,
-          exc: {
-            ...doc.exc,
-            [ref.mes]: {
-              ...doc.exc?.[ref.mes],
-              ...c,
-              pagoCartao: true,
-            },
-          },
-        }
-  }
-  else {
-    // Baixa histórica preserva a marcação de Pix que o lançamento já tinha.
-    const c = {
-      ...(historica
-        ? {}
-        : { ...troca, conta }),
-      baixa: b,
-    }
-    novo = ref.k === 'mov'
-      ? {
-          ...doc,
-          ...c,
-        }
-      : {
-          ...doc,
-          exc: {
-            ...doc.exc,
-            [ref.mes]: {
-              ...doc.exc?.[ref.mes],
-              ...c,
-            },
-          },
-        }
-  }
   await salvar([novo], [], v.meio === 'cartao'
-    ? `Na fatura de ${mesAno(M.mesFatura(M.cartao(v.cartao), data))}`
+    ? `Na fatura de ${mesAno(M.mesFatura(M.cartao(v.cartao), v.data))}`
     : historica
       ? 'Baixa histórica: o saldo não mudou'
       : e.tipo === 'receita'
@@ -1714,13 +1506,9 @@ async function darBaixa(ref, e, v) {
         : 'Pagamento confirmado')
 }
 async function desfazerBaixa(ref) {
-  const d = structuredClone(pega(ref.id))
-  if (ref.k === 'emprestimo')
-    delete d.pagas[ref.i]
-  else if (ref.k === 'serie')
-    d.exc[ref.mes].baixa = null
-  else d.baixa = null
-  await salvar([d], [], 'Baixa desfeita')
+  await salvar([
+    semBaixa(ref, pega(ref.id)),
+  ], [], 'Baixa desfeita')
 }
 
 async function abrirRef(ref) {
@@ -1901,6 +1689,7 @@ function proposta(x) {
     repetir: ['mensal', 'anual'].includes(x.repetir)
       ? x.repetir
       : 'nao',
+    quitar: ['mensal', 'anual'].includes(x.repetir),
     situacao: x.pendente || data > M.hoje
       ? 'pendente'
       : 'paga',
@@ -1909,7 +1698,7 @@ function proposta(x) {
   }
   if (!(v.centavos > 0))
     throw new Error('Valor precisa ser maior que zero.')
-  const d = documento(v)
+  const d = documento(M, v)
   const nomes = d.k === 'transf'
     ? `Transferência de ${M.conta(d.de).nome} para ${M.conta(d.para).nome}`
     : `${tipo === 'receita'
@@ -2204,7 +1993,7 @@ const acoes = {
     m.estado = 'ok'
     try {
       await salvar([
-        documento(m.prop),
+        documento(M, m.prop),
       ], [], 'Lançado')
     }
     catch (e) {

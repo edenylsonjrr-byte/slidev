@@ -8,5 +8,5 @@ Painel de controle financeiro pessoal, sem etapa de build. As regras de conta fi
 Testes das regras:
 
 ```bash
-node --test financas/motor.test.js
+pnpm vitest run --project financas
 ```

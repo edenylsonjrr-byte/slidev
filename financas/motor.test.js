@@ -1,8 +1,7 @@
-// Rodar: node --test financas/motor.test.js
+// Rodar: pnpm vitest run --project financas
 import assert from 'node:assert/strict'
-// eslint-disable-next-line test/no-import-node-test
-import { it } from 'node:test'
-import { apagarSerie, criarMotor, dividir, editarSerie, somaMes } from './motor.js'
+import { it, vi } from 'vitest'
+import { apagarSerie, baixado, centavos, criarMotor, dividir, documento, editarSerie, lerCopia, semBaixa, somaMes } from './motor.js'
 
 const HOJE = '2026-06-15'
 const A = {
@@ -370,4 +369,288 @@ it('empréstimo: antecipar parcela distante sai do saldo', () => {
     },
   })
   assert.equal(m.saldoTotal(), 94000)
+})
+
+// ---------- encerrar, empréstimo editado ----------
+it('7: encerrar a recorrência mantém o mês futuro já pago', () => {
+  const s = serie({}, {
+    exc: {
+      '2026-08': {
+        baixa: paga('2026-06-10'),
+      },
+      '2026-09': { valor: 5 },
+    },
+  })
+  for (const mes of ['2026-07', '2026-06']) {
+    const fim = apagarSerie(s, mes, 'proximas', HOJE)
+    const m = motor(fim)
+    assert.equal(m.saldoTotal(), 90000)
+    assert.deepEqual(['2026-07', '2026-08', '2026-09'].map(x => m.totais(x).despesa), [0, 10000, 0])
+    // encerrar de novo, a partir do mês pago, não reabre os meses do meio
+    assert.equal(motor(apagarSerie(fim, '2026-08', 'proximas', HOJE)).totais('2026-07').despesa, 0)
+  }
+  const nova = serie({ de: '2026-07' }, {
+    exc: {
+      '2026-08': {
+        baixa: paga('2026-06-10'),
+      },
+    },
+  })
+  assert.equal(motor(apagarSerie(nova, '2026-07', 'proximas', HOJE)).saldoTotal(), 90000)
+})
+const emprestimo = {
+  k: 'emprestimo',
+  id: 'e',
+  nome: 'E',
+  conta: 'a',
+  valor: 100000,
+  parcela: 30000,
+  n: 10,
+  primeira: '2026-05-10',
+  pagas: {},
+}
+it('empréstimo: mudar a parcela não altera o que já foi pago', () => {
+  const ref = { k: 'emprestimo', id: 'e', i: 0 }
+  const pago = baixado(motor(emprestimo), ref, emprestimo, { meio: 'conta', conta: 'a', data: '2026-05-10' })
+  const m = motor({ ...pago, parcela: 32000 })
+  assert.equal(m.saldoTotal(), 70000)
+  assert.deepEqual(['2026-05', '2026-06'].map(x => m.totais(x).despesa), [30000, 32000])
+  assert.equal(motor(semBaixa(ref, pago)).saldoTotal(), 100000)
+})
+
+// ---------- montagem dos documentos ----------
+function form(x) {
+  return {
+    tipo: 'despesa',
+    valor: '100,00',
+    data: '2026-06-10',
+    onde: 'conta:a',
+    cat: 'Casa',
+    situacao: 'paga',
+    ...x,
+  }
+}
+const montar = (x, ...d) => documento(motor(...d), form(x))
+
+it('valor digitado vira centavos', () => {
+  assert.deepEqual(['1.234,56', '1234.5', 'R$ 10', '1.000'].map(x => centavos(x)), [123456, 123450, 1000, 100000])
+  for (const x of ['', '0', '-5', 'abc', '1,2,3']) assert.throws(() => centavos(x), /válido/)
+})
+it('lançamento: pago mexe no saldo, histórico e pendente não', () => {
+  const saldo = situacao => motor(montar({ situacao })).saldoTotal()
+  assert.deepEqual(['paga', 'historica', 'pendente'].map(saldo), [90000, 100000, 100000])
+  assert.throws(() => montar({ data: '2026-06-20' }), /futura/)
+  assert.throws(() => montar({ data: '2026-02-30' }), /data/)
+  assert.throws(() => montar({ onde: 'conta:z' }), /conta/)
+  assert.throws(() => montar({ tipo: 'transf', de: 'a', para: 'a' }), /diferentes/)
+})
+it('compra antiga no cartão: quita só as faturas vencidas', () => {
+  const d = montar({
+    onde: 'cartao:c',
+    data: '2026-04-10',
+    parcelas: '4',
+    quitar: 'on',
+  })
+  assert.deepEqual([d.quit, d.baixa, d.conta], ['2026-06', null, null])
+  assert.equal(motor(d).previsao('2026-07'), 97500)
+})
+it('recorrência com início antigo não vira atraso', () => {
+  const antiga = { data: '2026-01-31', repetir: 'mensal', situacao: 'historica' }
+  let m = motor(montar({ ...antiga, quitar: 'on' }))
+  assert.deepEqual([
+    m.saldoTotal(),
+    m.previsao('2026-06'),
+  ], [100000, 90000])
+  // desmarcado, os meses continuam em aberto
+  m = motor(montar(antiga))
+  assert.equal(m.previsao('2026-06'), 50000)
+  // salário antigo não infla a previsão; o de hoje em diante segue pendente
+  m = motor(montar({
+    ...antiga,
+    tipo: 'receita',
+    data: '2026-01-20',
+    quitar: 'on',
+  }))
+  assert.equal(m.previsao('2026-06'), 110000)
+  // pago de verdade depois que a conta entrou no painel sai do saldo; antes disso, é histórico
+  const conta = { ...A, desde: '2026-04-01' }
+  const mm = criarMotor([conta], HOJE)
+  const s = documento(mm, form({
+    data: '2026-03-10',
+    repetir: 'mensal',
+    situacao: 'historica',
+    quitar: 'on',
+  }))
+  assert.equal(criarMotor([conta, s], HOJE).saldoTotal(), 100000)
+  const p = documento(mm, form({ data: '2026-04-10', repetir: 'mensal', quitar: 'on' }))
+  assert.equal(criarMotor([conta, p], HOJE).saldoTotal(), 70000)
+  const anual = montar({
+    ...antiga,
+    data: '2024-03-10',
+    repetir: 'anual',
+    quitar: 'on',
+  })
+  assert.deepEqual(Object.keys(anual.exc), ['2024-03', '2025-03', '2026-03'])
+})
+it('recorrência antiga no cartão: faturas vencidas entram pagas e liberam o limite', () => {
+  const m = motor(montar({
+    data: '2026-01-10',
+    repetir: 'mensal',
+    onde: 'cartao:c',
+    quitar: 'on',
+  }))
+  assert.deepEqual(['2026-02', '2026-06', '2026-07'].map(x => m.fatura('c', x).falta), [0, 0, 10000])
+  assert.equal(m.limiteUsado('c'), 10000)
+  assert.equal(m.previsao('2026-06'), 100000)
+})
+it('6: "Pagar como?" em lançamento, recorrência e fatura', () => {
+  const x = mov('x', { valor: 5000, data: '2026-06-01', conta: 'a' })
+  const ref = { k: 'mov', id: 'x' }
+  const pagar = v => baixado(motor(x), ref, x, { data: '2026-06-10', conta: 'b', ...v })
+  assert.equal(motor(pagar({ meio: 'conta' })).saldoConta('b'), -5000)
+  assert.equal(pagar({ meio: 'pix', dest: ' Ana ' }).dest, 'Ana')
+  assert.equal(motor(pagar({ meio: 'historica' })).saldoTotal(), 100000)
+  const noCartao = motor(pagar({ meio: 'cartao', cartao: 'c' }))
+  assert.deepEqual([
+    noCartao.saldoTotal(),
+    noCartao.fatura('c', '2026-07').total,
+  ], [100000, 5000])
+  assert.throws(() => pagar({ meio: 'conta', data: '2026-06-16' }), /futura/)
+
+  const s = serie()
+  const rs = { k: 'serie', id: 's', mes: '2026-06' }
+  const sp = baixado(motor(s), rs, s, { meio: 'conta', conta: 'b', data: '2026-06-10' })
+  assert.equal(motor(sp).saldoConta('b'), -10000)
+  assert.equal(motor(semBaixa(rs, sp)).saldoTotal(), 100000)
+
+  const f = baixado(motor(x), { k: 'fatura', id: 'c', mes: '2026-07' }, C, {
+    meio: 'conta',
+    conta: 'a',
+    data: '2026-06-10',
+    valor: '20',
+  })
+  assert.deepEqual([f.k, f.cartao, f.mes, f.valor], ['pagfat', 'c', '2026-07', 2000])
+})
+it('7: trocar a conta de uma ocorrência paga leva a baixa junto; no cartão ela sai', () => {
+  const s = serie({}, {
+    exc: {
+      '2026-06': {
+        baixa: paga('2026-06-10'),
+      },
+    },
+  })
+  for (const alcance of ['so', 'proximas']) {
+    const m = motor(editarSerie(s, '2026-06', { ...s.vers[0], conta: 'b' }, alcance, HOJE))
+    assert.deepEqual([
+      m.saldoConta('a'),
+      m.saldoConta('b'),
+    ], [100000, -10000])
+    const c = motor(editarSerie(s, '2026-06', { ...s.vers[0], conta: null, cartao: 'c' }, alcance, HOJE))
+    assert.equal(c.saldoTotal(), 100000)
+  }
+})
+
+// ---------- cópia ----------
+it('cópia: aceita a do painel e recusa item incompleto', () => {
+  const itens = [
+    A,
+    C,
+    serie(),
+    emprestimo,
+    meta,
+    mov('x', { valor: 1, data: HOJE, cartao: 'c' }),
+    { k: 'config', id: 'config', principal: 'a' },
+  ]
+  const ler = i => lerCopia(JSON.stringify({ itens: i }), HOJE)
+  assert.deepEqual(ler(itens), itens)
+  assert.throws(() => lerCopia('nada', HOJE), /cópia/)
+  for (const ruim of [
+    null,
+    { k: 'constructor', id: 'x' },
+    mov('x', { valor: 1 }),
+    mov('x', { data: HOJE }),
+    mov('x', { valor: 1, data: '9999-12-01' }),
+    mov('x', { valor: 1, data: HOJE, baixa: {} }),
+    { ...C, id: 'd', ciclos: [] },
+    serie({}, { vers: [] }),
+    serie({}, {
+      exc: { zzzz: {} },
+    }),
+    {
+      ...emprestimo,
+      pagas: {
+        1e9: paga(HOJE),
+      },
+    },
+    {
+      k: 'pagfat',
+      id: 'p',
+      cartao: 'c',
+      mes: '2026-06',
+      data: HOJE,
+    },
+  ]) {
+    assert.throws(() => ler([A, ruim]), /cópia/)
+  }
+})
+
+it('gravar: respeita o ritmo do banco e só apaga depois de gravar tudo', async () => {
+  vi.useFakeTimers()
+  const banco = new Map([
+    [
+      'velho',
+      { k: 'conta' },
+    ],
+  ])
+  let juntas = 0
+  let falhas = 3
+  let caiu = false
+  const doc = p => ({
+    async set(d) {
+      if (++juntas > 5 || falhas-- > 0) {
+        juntas--
+        // eslint-disable-next-line no-throw-literal
+        throw { code: 'resource_exhausted' }
+      }
+      await new Promise(ok => setTimeout(ok, 10))
+      juntas--
+      if (caiu)
+        throw new Error('rede')
+      banco.set(p.slice(6), d)
+    },
+    delete: async () => banco.delete(p.slice(6)),
+  })
+  const db = {
+    doc,
+    collection: () => ({
+      onSnapshot: f => f({
+        docs: [],
+        metadata: { fromCache: false },
+      }),
+    }),
+  }
+  vi.stubGlobal('window', {
+    claude: {
+      use: async () => db,
+    },
+  })
+  const { gravar, iniciar } = await import('./dados.js')
+  await iniciar(() => {})
+  const itens = Array.from({ length: 100 }, (_, i) => ({ k: 'transf', id: `t${i}` }))
+  const p = gravar(itens, ['velho'])
+  await vi.runAllTimersAsync()
+  await p
+  assert.deepEqual([
+    banco.size,
+    banco.has('velho'),
+  ], [100, false])
+
+  banco.set('velho', {})
+  caiu = true
+  const q = assert.rejects(gravar(itens, ['velho']), /Só uma parte/)
+  await vi.runAllTimersAsync()
+  await q
+  assert.ok(banco.has('velho'))
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })

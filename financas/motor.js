@@ -78,10 +78,11 @@ export function criarMotor(docs, hoje) {
   /** Ocorrência da série no mês, ou null. */
   function ocorrencia(s, mes) {
     const v = s.vers.filter(x => x.de <= mes).at(-1)
-    if (!v || (s.fim && mes > s.fim) || (v.freq === 'anual' && v.mesAnual !== mes.slice(5)))
-      return null
     const exc = s.exc?.[mes]
-    if (exc?.del)
+    // Depois do fim só aparece o que já tinha sido pago antes de encerrar.
+    if (exc?.del || (s.fim && mes > s.fim && !exc))
+      return null
+    if (!v || (v.freq === 'anual' && v.mesAnual !== mes.slice(5)))
       return null
     return {
       ...v,
@@ -163,7 +164,7 @@ export function criarMotor(docs, hoje) {
     return {
       tipo: 'despesa',
       desc: e.nome,
-      valor: e.parcela,
+      valor: e.pagas?.[i]?.valor ?? e.parcela,
       data: dataNoMes(somaMes(mesDe(e.primeira), i), diaDe(e.primeira)),
       cat: 'Empréstimos',
       conta: e.conta,
@@ -278,7 +279,8 @@ export function criarMotor(docs, hoje) {
     for (const s of series) {
       for (const m of meses(s.vers[0].de, ateSerie(s, mesAtual))) {
         const o = ocorrencia(s, m)
-        if (o?.cartao === cid && o.data <= hoje)
+        const quitada = o?.quit && mesFatura(cartao(cid), o.data) <= o.quit
+        if (o?.cartao === cid && o.data <= hoje && !quitada)
           t += sinal(o)
       }
     }
@@ -609,7 +611,7 @@ export function editarSerie(serie, mes, novo, alcance, hoje) {
       ...resto,
       data: dataNoMes(mes, dia),
     }
-    return s
+    return moverBaixa(s, mes, novo)
   }
   congelar(s, mes)
   s.vers = [
@@ -625,6 +627,16 @@ export function editarSerie(serie, mes, novo, alcance, hoje) {
       s.exc[mes] = { baixa }
     else delete s.exc[mes]
   }
+  return moverBaixa(s, mes, novo)
+}
+/** Ocorrência já paga segue a conta nova; no cartão quem paga é a fatura. */
+function moverBaixa(s, mes, novo) {
+  const b = s.exc[mes]?.baixa
+  if (b) {
+    s.exc[mes].baixa = novo.cartao
+      ? null
+      : { ...b, conta: novo.conta }
+  }
   return s
 }
 /** Devolve a série encerrada/sem a ocorrência, ou null se não sobrou nada. */
@@ -636,9 +648,14 @@ export function apagarSerie(serie, mes, alcance, hoje) {
     s.exc[mes] = { del: true }
     return s
   }
-  if (mes <= s.vers[0].de)
+  congelar(s, mes)
+  delete s.exc[mes]
+  if (mes <= s.vers[0].de && Object.values(s.exc).every(e => e.del))
     return null
-  s.fim = somaMes(mes, -1)
+  const fim = somaMes(mes, -1)
+  s.fim = s.fim && s.fim < fim
+    ? s.fim
+    : fim
   return s
 }
 // Ocorrência futura já paga ou paga no cartão guarda os valores de quando foi paga; o resto segue a versão nova.
@@ -657,4 +674,317 @@ function congelar(s, mes) {
     }
     else { delete s.exc[m] }
   }
+}
+
+// ---------- montagem dos documentos ----------
+export function centavos(t, { zero = false, negativo = false } = {}) {
+  let s = String(t ?? '').replace(/[R$\s]/g, '')
+  if (s.includes(','))
+    s = s.replace(/\./g, '').replace(',', '.')
+  else if (!/^-?\d+\.\d{1,2}$/.test(s))
+    s = s.replace(/\./g, '')
+  const v = Math.round(Number(s) * 100)
+  if (!s || !/^-?\d+(?:\.\d+)?$/.test(s) || (!zero && v === 0) || (!negativo && v < 0) || Math.abs(v) > 1e12)
+    throw new Error('Digite um valor válido, como 1.234,56.')
+  return v
+}
+export function dataOk(d) {
+  if (!/^20\d\d-\d\d-\d\d$/.test(d || '') || dataNoMes(mesDe(d), Number(d.slice(8))) !== d || Number(d.slice(5, 7)) > 12)
+    throw new Error('Confira a data.')
+  return d
+}
+export function inteiro(t, min, max, nome) {
+  const n = Number(t)
+  if (!Number.isInteger(n) || n < min || n > max)
+    throw new Error(`${nome}: use um número de ${min} a ${max}.`)
+  return n
+}
+export function obrig(t, msg) {
+  const s = String(t ?? '').trim()
+  if (!s)
+    throw new Error(msg)
+  return s.slice(0, 120)
+}
+/** Valida e monta o documento de um lançamento. Usado pelo formulário e pelo assistente. */
+export function documento(M, v, antigo) {
+  const valor = Number.isInteger(v.centavos)
+    ? v.centavos
+    : centavos(v.valor)
+  const data = dataOk(v.data)
+  if (v.tipo === 'transf') {
+    if (!M.conta(v.de) || !M.conta(v.para) || v.de === v.para)
+      throw new Error('Escolha duas contas diferentes.')
+    return {
+      k: 'transf',
+      id: antigo?.id || crypto.randomUUID(),
+      de: v.de,
+      para: v.para,
+      valor,
+      data,
+    }
+  }
+  const { onde, ...c } = comuns(M, v)
+  if (v.repetir && v.repetir !== 'nao') {
+    const s = {
+      k: 'serie',
+      id: crypto.randomUUID(),
+      tipo: v.tipo,
+      exc: v.situacao && v.situacao !== 'pendente' && !c.cartao
+        ? {
+            [mesDe(data)]: {
+              baixa: baixaDe(M, v, data, c.conta),
+            },
+          }
+        : {},
+      vers: [
+        {
+          ...c,
+          valor,
+          de: mesDe(data),
+          dia: diaDe(data),
+          freq: v.repetir,
+          mesAnual: data.slice(5, 7),
+        },
+      ],
+    }
+    if (v.quitar)
+      quitarPassado(M, s, v)
+    return s
+  }
+  const d = {
+    k: 'mov',
+    id: antigo?.id || crypto.randomUUID(),
+    tipo: v.tipo,
+    ...c,
+    valor,
+    data,
+    parcelas: 1,
+    baixa: null,
+  }
+  if (c.cartao) {
+    if (v.tipo === 'despesa')
+      d.parcelas = inteiro(v.parcelas || 1, 1, 48, 'Parcelas')
+    if (v.quitar && v.tipo === 'despesa') {
+      const car = M.cartao(c.cartao)
+      let q = null
+      const ini = M.mesFatura(car, data)
+      for (let i = 0; i < d.parcelas; i++) {
+        const m = somaMes(ini, i)
+        if (M.datasFatura(car, m).vence < M.hoje)
+          q = m
+      }
+      if (q)
+        d.quit = antigo?.quit || q
+    }
+  }
+  else if (v.situacao !== 'pendente') {
+    const mesmaData = antigo?.baixa && antigo.baixa.data !== antigo.data
+    d.baixa = baixaDe(M, v, mesmaData ? antigo.baixa.data : data, c.conta)
+  }
+  return d
+}
+/** Recorrência que começou antes de hoje: os meses que já venceram entram pagos. */
+function quitarPassado(M, s, v) {
+  const [ver] = s.vers
+  if (ver.cartao) {
+    const car = M.cartao(ver.cartao)
+    const venceu = m => M.datasFatura(car, m).vence < M.hoje
+    if (s.tipo === 'despesa') {
+      ver.quit = [
+        M.mesAtual,
+        somaMes(M.mesAtual, -1),
+      ].find(venceu)
+    }
+    return
+  }
+  if (v.situacao === 'pendente')
+    return
+  for (let m = somaMes(ver.de, 1); m <= M.mesAtual; m = somaMes(m, 1)) {
+    const o = M.ocorrencia(s, m)
+    if (o && o.data < M.hoje) {
+      // Antes de a conta existir no painel, o saldo informado já contava com isso.
+      const historica = v.situacao === 'historica' || o.data < (M.conta(ver.conta).desde || '')
+      s.exc[m] = {
+        baixa: { data: o.data, conta: ver.conta, historica },
+      }
+    }
+  }
+}
+function baixaDe(M, v, data, conta) {
+  if (data > M.hoje)
+    throw new Error('Data futura ainda não pode estar paga. Marque como pendente.')
+  return { data, conta, historica: v.situacao === 'historica' }
+}
+export function comuns(M, v) {
+  const [tipo, id] = String(v.onde || '').split(':')
+  if (!(tipo === 'conta'
+    ? M.conta(id)
+    : tipo === 'cartao' && M.cartao(id))) {
+    throw new Error('Escolha uma conta ou um cartão.')
+  }
+  const cat = v.cat === '+'
+    ? obrig(v.novaCat, 'Dê um nome à nova categoria.')
+    : obrig(v.cat, 'Escolha uma categoria.')
+  const sub = (v.sub || '').trim().slice(0, 40)
+  const pix = tipo === 'conta' && !!v.pix
+  return {
+    desc: (v.desc || '').trim().slice(0, 80) || sub || cat,
+    cat,
+    sub,
+    conta: tipo === 'conta'
+      ? id
+      : null,
+    cartao: tipo === 'cartao'
+      ? id
+      : null,
+    pix,
+    dest: pix
+      ? (v.dest || '').trim().slice(0, 60)
+      : '',
+  }
+}
+/** Aplica o "Pagar como?" e devolve o documento a gravar. */
+export function baixado(M, ref, doc, v) {
+  const data = dataOk(v.data)
+  if (data > M.hoje)
+    throw new Error('A data da baixa não pode ser futura.')
+  const historica = v.meio === 'historica'
+  const pix = v.meio === 'pix'
+  const conta = v.conta || M.contaPrincipal?.id
+  const b = { data, conta, historica }
+  const troca = pix
+    ? {
+        pix,
+        dest: (v.dest || '').trim(),
+      }
+    : { pix: false, dest: '' }
+  let novo
+  if (ref.k === 'fatura') {
+    const valor = centavos(v.valor)
+    novo = {
+      k: 'pagfat',
+      id: crypto.randomUUID(),
+      cartao: ref.id,
+      mes: ref.mes,
+      valor,
+      data,
+      conta,
+      historica,
+      pix,
+    }
+  }
+  else if (ref.k === 'emprestimo') {
+    novo = {
+      ...doc,
+      pagas: {
+        ...doc.pagas,
+        [ref.i]: { ...b, valor: doc.parcela },
+      },
+    }
+  }
+  else if (v.meio === 'cartao') {
+    const c = {
+      cartao: v.cartao,
+      conta: null,
+      data,
+      baixa: null,
+      pix: false,
+      dest: '',
+    }
+    novo = ref.k === 'mov'
+      ? {
+          ...doc,
+          ...c,
+        }
+      : {
+          ...doc,
+          exc: {
+            ...doc.exc,
+            [ref.mes]: {
+              ...doc.exc?.[ref.mes],
+              ...c,
+              pagoCartao: true,
+            },
+          },
+        }
+  }
+  else {
+    // Baixa histórica preserva a marcação de Pix que o lançamento já tinha.
+    const c = {
+      ...(historica
+        ? {}
+        : { ...troca, conta }),
+      baixa: b,
+    }
+    novo = ref.k === 'mov'
+      ? {
+          ...doc,
+          ...c,
+        }
+      : {
+          ...doc,
+          exc: {
+            ...doc.exc,
+            [ref.mes]: {
+              ...doc.exc?.[ref.mes],
+              ...c,
+            },
+          },
+        }
+  }
+  return novo
+}
+export function semBaixa(ref, doc) {
+  const d = structuredClone(doc)
+  if (ref.k === 'emprestimo')
+    delete d.pagas[ref.i]
+  else if (ref.k === 'serie')
+    d.exc[ref.mes].baixa = null
+  else d.baixa = null
+  return d
+}
+
+// ---------- cópia de segurança ----------
+const int = Number.isSafeInteger
+const mesOk = m => /^20\d\d-(?:0[1-9]|1[0-2])$/.test(m)
+const diaOk = n => int(n) && n >= 1 && n <= 31
+function dOk(d) {
+  try {
+    return dataOk(d) === d
+  }
+  catch { return false }
+}
+const TIPO = ['despesa', 'receita']
+const FORMATO = {
+  conta: d => int(d.inicial),
+  cartao: d => int(d.limite) && d.ciclos.length > 0 && d.ciclos.every(c => dOk(c.de) && diaOk(c.fecha) && diaOk(c.vence)),
+  mov: d => TIPO.includes(d.tipo) && int(d.valor) && dOk(d.data) && (d.parcelas == null || (int(d.parcelas) && d.parcelas >= 1 && d.parcelas <= 48)),
+  serie: d => TIPO.includes(d.tipo) && d.vers.length > 0
+    && d.vers.every(v => mesOk(v.de) && int(v.valor) && diaOk(v.dia) && ['mensal', 'anual'].includes(v.freq))
+    && Object.entries(d.exc || {}).every(([m, e]) => mesOk(m) && (e.valor == null || int(e.valor)) && (e.data == null || dOk(e.data))),
+  emprestimo: d => int(d.valor) && int(d.parcela) && int(d.n) && d.n >= 1 && d.n <= 480 && dOk(d.primeira) && (!d.credito || dOk(d.credito))
+    && Object.entries(d.pagas || {}).every(([i, b]) => i < d.n && dOk(b.data) && (b.valor == null || int(b.valor))),
+  pagfat: d => int(d.valor) && dOk(d.data) && mesOk(d.mes),
+  transf: d => int(d.valor) && dOk(d.data),
+  meta: d => int(d.alvo) && int(d.guardado) && mesOk(d.prazo),
+  config: () => true,
+}
+/** Lê a cópia e só devolve os itens se o painel conseguir fazer as contas com eles. */
+export function lerCopia(texto, hoje) {
+  try {
+    const { itens } = JSON.parse(texto)
+    const ok = d => Object.hasOwn(FORMATO, d.k) && /^[\w-]{1,80}$/.test(d.id) && FORMATO[d.k](d)
+      && [
+        d,
+        ...Object.values(d.exc || {}),
+      ].every(x => !x.baixa || dOk(x.baixa.data))
+    if (itens.every(ok)) {
+      const m = criarMotor(itens, hoje)
+      m.cartoes.forEach(c => m.limiteUsado(c.id))
+      if (int(m.previsao(m.mesAtual)))
+        return itens
+    }
+  }
+  catch {}
+  throw new Error('Este arquivo não é uma cópia do painel ou está danificado. Nada foi alterado.')
 }

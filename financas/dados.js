@@ -2,17 +2,6 @@
 // Fora dele (site instalado na tela de início): só neste aparelho.
 const COL = 'itens'
 const CHAVE = 'financas'
-const TIPOS = [
-  'conta',
-  'cartao',
-  'mov',
-  'serie',
-  'emprestimo',
-  'pagfat',
-  'transf',
-  'meta',
-  'config',
-]
 export const noClaude = !!window.claude?.use
 
 let db = null
@@ -73,7 +62,26 @@ export async function iniciar(aoMudar) {
   })
 }
 
-/** Grava e apaga de uma vez. Devolve a função que desfaz. */
+const GRUPO = 5
+const espera = ms => new Promise(ok => setTimeout(ok, ms))
+/** O banco limita o ritmo de gravação: quando ele pede calma, espera e tenta de novo. */
+async function insistir(f, vez = 0) {
+  try {
+    return await f()
+  }
+  catch (e) {
+    if (vez >= ({ resource_exhausted: 5, unavailable: 1 }[e?.code] || 0))
+      throw e
+    await espera(1000 * 2 ** vez)
+    return insistir(f, vez + 1)
+  }
+}
+async function emGrupos(lista, f) {
+  for (let i = 0; i < lista.length; i += GRUPO)
+    await Promise.all(lista.slice(i, i + GRUPO).map(x => insistir(() => f(x))))
+}
+
+/** Grava tudo e só depois apaga: se falhar no meio, nada antigo se perde. Devolve a função que desfaz. */
 export async function gravar(novos, apagar = []) {
   if (!pronto)
     throw new Error('Seus dados ainda não abriram. Espere um instante e tente de novo.')
@@ -88,10 +96,8 @@ export async function gravar(novos, apagar = []) {
   ])
   try {
     if (db) {
-      await Promise.all([
-        ...limpos.map(d => db.doc(`${COL}/${d.id}`).set(d)),
-        ...apagar.map(id => db.doc(`${COL}/${id}`).delete()),
-      ])
+      await emGrupos(limpos, d => db.doc(`${COL}/${d.id}`).set(d))
+      await emGrupos(apagar, id => db.doc(`${COL}/${id}`).delete())
     }
     else {
       const copia = new Map(docs)
@@ -107,7 +113,9 @@ export async function gravar(novos, apagar = []) {
   catch (e) {
     throw new Error(e?.code === 'quota_exceeded'
       ? 'O espaço de dados acabou.'
-      : 'Não consegui salvar. Confira a internet e tente de novo.')
+      : ids.length > 1
+        ? 'Só uma parte foi salva. Confira a internet e repita para completar.'
+        : 'Não consegui salvar. Confira a internet e tente de novo.')
   }
   return () => gravar(antes.filter(a => a[1]).map(a => a[1]), antes.filter(a => !a[1]).map(a => a[0]))
 }
@@ -117,10 +125,4 @@ export function copia() {
     app: 'financas',
     itens: lista(),
   }, null, 1)
-}
-export function lerCopia(texto) {
-  const itens = JSON.parse(texto)?.itens
-  if (!Array.isArray(itens) || !itens.every(d => TIPOS.includes(d?.k) && /^[\w-]{1,80}$/.test(d.id)))
-    throw new Error('Este arquivo não é uma cópia do painel.')
-  return itens
 }
