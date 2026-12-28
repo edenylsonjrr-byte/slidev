@@ -1,11 +1,12 @@
 // Rede primeiro; sem internet, usa a última versão guardada. Os dados não passam por aqui.
-const CACHE = 'financas-1'
+const CACHE = 'financas-2'
 const ARQS = [
   './',
   'index.html',
   'estilo.css',
   'app.js',
   'dados.js',
+  'exemplo.js',
   'motor.js',
   'manifest.webmanifest',
   'icone-180.png',

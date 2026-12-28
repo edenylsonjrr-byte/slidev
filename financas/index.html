@@ -3,23 +3,34 @@
 <head>
 <meta charset="utf-8">
 <title>Minhas finanças</title>
-<meta name="claude:search" content="Painel de controle financeiro pessoal em português. A pessoa registra contas, cartões, faturas, despesas, receitas, Pix, empréstimos e metas, acompanha o mês e a previsão de saldo, simula compras e conversa com um assistente. Tela limpa com faixa na cor do banco principal, modo claro e escuro, para celular e computador. Também: orçamento, budget tracker, finance dashboard.">
+<meta name="claude:search" content="Painel de controle financeiro pessoal em português. A pessoa registra contas, cartões, faturas, despesas, receitas, Pix, empréstimos e metas, acompanha o mês e a previsão de saldo, simula compras e conversa com um assistente. Fundo creme, cartões brancos arredondados e degradê na cor do banco principal, modo claro e escuro, para celular e computador. Abre com dados de exemplo. Também: orçamento, budget tracker, finance dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finanças">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&family=Sora:wght@600..800&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<header id="topo">
+  <button class="eu" data-acao="form" data-nome="ajustes" aria-label="Seu nome e ajustes">
+    <span class="av" id="av"></span>
+    <span class="quem"><b id="quem"></b><small id="quando"></small></span>
+  </button>
+  <button class="redondo tema" data-acao="tema" aria-label="Trocar entre claro e escuro">
+    <svg class="lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 119.5 4a6.8 6.8 0 0010.5 10.5z"/></svg>
+    <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
+  </button>
+  <button class="redondo olho" id="olho" data-acao="olho" aria-label="Esconder valores" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="risco" pathLength="1" d="M4 4l16 16"/></svg>
+  </button>
+</header>
 <nav id="nav" aria-label="Abas"></nav>
-<main>
-  <header id="faixa"></header>
-  <div id="tela"><p class="vazio">Carregando seus dados…</p></div>
-</main>
+<div id="demo" hidden><p><b>Dados de exemplo.</b> Nada aqui fica salvo.</p><button class="bt pq" data-acao="comecar">Começar com os meus</button></div>
+<main id="tela"><p class="vazio">Carregando seus dados…</p></main>
 <button id="mais" class="fab" data-acao="lancar" aria-label="Novo lançamento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <dialog id="dlg"></dialog>
 <dialog id="perg"></dialog>

@@ -1,6 +1,7 @@
 // Rodar: pnpm vitest run --project financas
 import assert from 'node:assert/strict'
 import { it, vi } from 'vitest'
+import { exemplo } from './exemplo.js'
 import { apagarSerie, baixado, centavos, criarMotor, dividir, documento, editarSerie, lerCopia, semBaixa, somaMes } from './motor.js'
 
 const HOJE = '2026-06-15'
@@ -653,4 +654,26 @@ it('gravar: respeita o ritmo do banco e só apaga depois de gravar tudo', async 
   assert.ok(banco.has('velho'))
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('exemplo: em qualquer dia há saldo positivo, pendência e fatura vencida paga', () => {
+  for (const hoje of [
+    '2026-12-28',
+    '2026-12-01',
+    '2027-02-28',
+    '2027-03-31',
+    '2027-05-05',
+    '2028-02-29',
+  ]) {
+    const docs = exemplo(hoje)
+    const M = criarMotor(docs, hoje)
+    assert.equal(new Set(docs.map(d => d.id)).size, docs.length, hoje)
+    M.contas.forEach(c => assert.ok(M.saldoConta(c.id) > 0, `${hoje} ${c.nome}`))
+    assert.ok(M.pendentes(M.mesAtual).some(p => p.tipo === 'receita'), hoje)
+    M.cartoes.forEach((c) => {
+      const f = M.fatura(c.id, somaMes(M.mesAtual, -1))
+      assert.equal(f.falta, 0, `${hoje} ${c.nome}`)
+      assert.ok(M.limiteUsado(c.id) < c.limite, hoje)
+    })
+  }
 })

@@ -6,16 +6,23 @@ export const noClaude = !!window.claude?.use
 
 let db = null
 let docs = new Map()
+let demo = null
 let pronto = false
 let avisar = () => {}
 
 export function lista() {
   return [
-    ...docs.values(),
+    ...(demo || docs).values(),
   ]
 }
-export const pega = id => docs.get(id)
-export const estaPronto = () => pronto
+export const pega = id => (demo || docs).get(id)
+export const estaPronto = () => pronto || !!demo
+export const emDemo = () => !!demo
+/** Troca os dados da tela por exemplos em memória; null volta aos reais. */
+export function demonstrar(itens) {
+  demo = itens && new Map(itens.map(d => [d.id, d]))
+  avisar({})
+}
 export const novoId = () => crypto.randomUUID()
 
 export async function iniciar(aoMudar) {
@@ -83,7 +90,7 @@ async function emGrupos(lista, f) {
 
 /** Grava tudo e só depois apaga: se falhar no meio, nada antigo se perde. Devolve a função que desfaz. */
 export async function gravar(novos, apagar = []) {
-  if (!pronto)
+  if (!estaPronto())
     throw new Error('Seus dados ainda não abriram. Espere um instante e tente de novo.')
   const limpos = novos.map(d => JSON.parse(JSON.stringify(d)))
   const ids = [
@@ -92,8 +99,15 @@ export async function gravar(novos, apagar = []) {
   ]
   const antes = ids.map(id => [
     id,
-    docs.get(id),
+    pega(id),
   ])
+  if (demo) {
+    demo = new Map(demo)
+    limpos.forEach(d => demo.set(d.id, d))
+    apagar.forEach(id => demo.delete(id))
+    avisar({})
+    return desfazer(antes)
+  }
   try {
     if (db) {
       await emGrupos(limpos, d => db.doc(`${COL}/${d.id}`).set(d))
@@ -117,7 +131,16 @@ export async function gravar(novos, apagar = []) {
         ? 'Só uma parte foi salva. Confira a internet e repita para completar.'
         : 'Não consegui salvar. Confira a internet e tente de novo.')
   }
-  return () => gravar(antes.filter(a => a[1]).map(a => a[1]), antes.filter(a => !a[1]).map(a => a[0]))
+  return desfazer(antes)
+}
+/** O desfazer da demonstração não pode cair nos dados reais, nem o contrário. */
+function desfazer(antes) {
+  const era = emDemo()
+  return async () => {
+    if (emDemo() !== era)
+      throw new Error('Você trocou de dados. Não há o que desfazer aqui.')
+    return gravar(antes.filter(a => a[1]).map(a => a[1]), antes.filter(a => !a[1]).map(a => a[0]))
+  }
 }
 
 export function copia() {
